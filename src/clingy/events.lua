@@ -5,9 +5,28 @@ local M = {}
 local EventEmitter = {}
 EventEmitter.__index = EventEmitter
 
+-- Invocation ids must be unique across processes and within one process (a
+-- session runs many invocations). The global RNG is never reseeded: that
+-- would change application-visible math.random sequences. Instead, a tag
+-- derived from this process's table address (ASLR) and CPU clock at load is
+-- combined with a per-process counter.
+local PROCESS_TAG
+do
+  local address = tonumber((tostring({}):match("0x(%x+)") or tostring({}):match("(%x+)$") or "0"), 16) or 0
+  local clock_us = math.floor((os.clock() * 1000000) % 1000000)
+  PROCESS_TAG = string.format("%06x", math.floor((address + clock_us) % 0x1000000))
+end
+local invocation_counter = 0
+
+---@return string
+function M.new_invocation_id()
+  invocation_counter = invocation_counter + 1
+  return string.format("%d-%s-%d", os.time(), PROCESS_TAG, invocation_counter)
+end
+
 function EventEmitter.new(invocation_id)
   local self = setmetatable({}, EventEmitter)
-  self.invocation_id = invocation_id or tostring(os.time()) .. "-" .. tostring(math.random(1000, 9999))
+  self.invocation_id = invocation_id or M.new_invocation_id()
   self.sequence = 0
   self.listeners = {}
   self.spans = {}

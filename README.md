@@ -243,6 +243,7 @@ and the [built format](docs/BUILT_FORMAT.md).
 - [Parsing semantics](docs/PARSING_SEMANTICS.md)
 - [Runtime lifecycle](docs/RUNTIME_LIFECYCLE.md)
 - [Output and events](docs/OUTPUT_AND_EVENTS.md)
+- [Session protocol](docs/SESSION_PROTOCOL.md): serve an app to a long-lived client over line-delimited JSON
 - [Build time and run time](docs/BUILD_TIME.md), [built format](docs/BUILT_FORMAT.md)
 
 ## License

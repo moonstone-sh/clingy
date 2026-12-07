@@ -13,6 +13,7 @@ abi = "5.4"
 
 [scripts]
 test = "lua tests/runner.lua"
+test-session-pipe = "python3 tests/session_pipe.py"
 test-process-supervision = "python3 tests/process_supervision.py"
 test-packaged-completion = "bash tests/packaged-completion.sh"
 test-live-source-completion = "bash tests/live_source_zsh_completion.sh"

@@ -21,7 +21,10 @@
 ### Lua flavors
 
 Clingy uses Moonstone OS flavor variants for `clingy.platform` and
-`clingy.supervisor`. Windows supervision emits a PowerShell script owning a
+`clingy.supervisor`, and a language flavor for `clingy.session_io`: on LuaJIT
+(POSIX) session mode reads stdin with `poll(2)` so a client can cancel a
+running command; elsewhere it falls back to `io.stdin` (see
+[Session protocol](SESSION_PROTOCOL.md#cancellation)). Windows supervision emits a PowerShell script owning a
 kill-on-close Job Object. The child starts suspended and joins the job before
 its first instruction. Competing sessions use an exclusive named mutex.
 `supervisor_extension()` and `supervisor_command(path)` let callers launch the
