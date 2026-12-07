@@ -160,9 +160,9 @@ end
 -- ---------------------------------------------------------------------------
 
 ---@class clingy.SessionOptions
----@field input { read: fun(self: any, fmt: string): string? } line source (io.stdin by default)
----@field output { write: fun(self: any, ...: string), flush?: fun(self: any) } (io.stdout by default)
----@field poll? fun(): string? non-blocking read of one complete line, or nil. Without it, cancel takes effect only at prompts and for queued requests.
+---@field input? { read: fun(self: any, fmt: string): string? } line source; default: clingy.session_io.stdio()
+---@field output? { write: fun(self: any, ...: string), flush?: fun(self: any) } (io.stdout by default)
+---@field poll? fun(): string? non-blocking read of one complete line, or nil (default: the one session_io.stdio() gives with the default input). Without it, cancel takes effect only at prompts and for queued requests.
 
 ---@class clingy.Session
 ---@field app table
@@ -369,11 +369,16 @@ end
 ---@return integer
 function M.serve(app, opts)
   opts = opts or {}
+  local input, poll = opts.input, opts.poll
+  if not input then
+    -- Flavored: a pollable stdin where the runtime has one (session_io@luajit).
+    input, poll = require("clingy.session_io").stdio()
+  end
   local self = setmetatable({
     app = app,
-    input = opts.input or io.stdin,
+    input = input,
     output = opts.output or io.stdout,
-    poll = opts.poll,
+    poll = poll,
     queue = {},
     closing = false,
     sequence = 0,

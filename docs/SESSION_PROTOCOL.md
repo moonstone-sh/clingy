@@ -7,7 +7,7 @@ invocations, so the client pays the start-up cost once and can answer prompts.
 
 ```lua
 local session = require("clingy.session")
-os.exit(session.serve(app, { input = io.stdin, output = io.stdout, poll = poll }))
+os.exit(session.serve(app)) -- stdin/stdout; or { input = ..., output = ..., poll = ... }
 ```
 
 `serve` returns when the client sends `shutdown` or closes the input.
@@ -64,10 +64,21 @@ checkpoint — `ctx:progress`, `ctx:milestone`, `ctx:log`, the start of
 with status `interrupted` and exit code 130. Open spans end as `interrupted`.
 Long loops that emit nothing can test `ctx:cancelled()`.
 
-Lua cannot read a stream without blocking, so a cancel sent while an
-invocation runs is only seen if the host passes `poll`: a function that
-returns one complete input line if one is available, or `nil` immediately.
-Without `poll`, `cancel` still applies to queued requests and open prompts.
+A cancel sent while an invocation runs is only seen if the session has a
+`poll`: a function that returns one complete input line if one is available,
+or `nil` immediately. Plain Lua cannot read a stream without blocking, so the
+default streams come from the flavored module `clingy.session_io`:
+
+| file | flavor | stdin |
+| --- | --- | --- |
+| `session_io@luajit.lua` | LuaJIT on Linux, macOS, BSD | `poll(2)` + `read(2)` through the FFI: mid-run cancel works |
+| `session_io@luajit@windows.lua` | LuaJIT on Windows | `io.stdin`, no poll (`poll(2)` is absent; `WSAPoll` takes only sockets) |
+| `session_io.lua` | everything else | `io.stdin`, no poll |
+
+`moon sync` projects the right one for each consumer. A host can pass its own
+`input` and `poll` instead. Without `poll`, `cancel` still applies to queued
+requests and open prompts. `tests/session_pipe.py` checks both behaviours over
+a real pipe under `lua` and `luajit`.
 Any `app:run` caller can use the same mechanism by passing
 `{ cancel = token }` and setting `token.requested = true`.
 

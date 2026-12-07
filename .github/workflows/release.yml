@@ -50,6 +50,8 @@ jobs:
         run: moon sync
       - name: Test library contract
         run: moon run test
+      - name: Test session mode over a pipe
+        run: moon run test-session-pipe
       - name: Test packaged shell completion
         run: CLINGY_REQUIRE_ALL_SHELLS=1 moon run test-packaged-completion
       - name: Test live-source zsh completion
