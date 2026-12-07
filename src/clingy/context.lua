@@ -6,6 +6,31 @@ local M = {}
 local Context = {}
 Context.__index = Context
 
+-- Cooperative cancellation. A host (for example clingy.session) sets
+-- `token.requested = true`; the invocation stops at its next checkpoint:
+-- ctx:progress, ctx:milestone, ctx:log, the start of ctx:span, an open
+-- prompt, or an explicit ctx:checkpoint(). The run then finishes with
+-- status "interrupted" and exit code 130.
+local Cancelled = {}
+Cancelled.__index = Cancelled
+Cancelled.__tostring = function(self)
+  return self.message
+end
+
+---@param reason? string
+---@return table
+function M.cancellation(reason)
+  return setmetatable({ clingy_cancelled = true, message = reason or "cancelled" }, Cancelled)
+end
+
+---@param err any
+---@return boolean
+function M.is_cancellation(err)
+  return type(err) == "table" and err.clingy_cancelled == true
+end
+
+M.CANCEL_EXIT_CODE = 130
+
 function Context.new(opts)
   opts = opts or {}
   local self = setmetatable({}, Context)
@@ -18,6 +43,8 @@ function Context.new(opts)
   ---@deprecated Use ctx.presentation instead; ctx.composer is a transitional compatibility alias
   self.composer = self.presentation
   self.app = opts.app
+  ---@type { requested: boolean, reason?: string }?
+  self.cancel = opts.cancel
   self._scopes = {}
   self._failed = false
   self._exit_code = 0
@@ -96,7 +123,21 @@ function Context:spawn(opts)
 end
 
 ---Creates an execution span for telemetry and events.
+---Whether cancellation of this invocation was requested.
+---@return boolean
+function Context:cancelled()
+  return self.cancel ~= nil and self.cancel.requested == true
+end
+
+---Stops the invocation here if cancellation was requested.
+function Context:checkpoint()
+  if self:cancelled() then
+    error(M.cancellation(self.cancel.reason), 0)
+  end
+end
+
 function Context:span(name, fn)
+  self:checkpoint()
   if not self.bus then
     if fn then return fn() end
     return nil
@@ -105,7 +146,7 @@ function Context:span(name, fn)
   local span_id = self.bus:start_span(name)
   if fn then
     local ok, res = pcall(fn, span_id)
-    self.bus:end_span(span_id, ok and "ok" or "error")
+    self.bus:end_span(span_id, ok and "ok" or (M.is_cancellation(res) and "interrupted" or "error"))
     if not ok then
       error(res)
     end
@@ -123,6 +164,7 @@ function Context:progress(task, percent, msg)
       message = msg,
     })
   end
+  self:checkpoint()
 end
 
 ---Emits a milestone event.
@@ -132,6 +174,7 @@ function Context:milestone(msg)
       message = msg,
     })
   end
+  self:checkpoint()
 end
 
 ---Emits a structured log event.
@@ -143,6 +186,7 @@ function Context:log(level, msg, metadata)
       metadata = metadata,
     })
   end
+  self:checkpoint()
 end
 
 ---Emits a result event.
@@ -190,6 +234,9 @@ function Context:prompt(request)
     if ok and res ~= nil then
       return res
     elseif not ok then
+      if M.is_cancellation(res) then
+        error(res, 0)
+      end
       error("Prompt failed in PresentationHost: " .. tostring(res), 2)
     end
   end

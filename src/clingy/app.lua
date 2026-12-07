@@ -62,7 +62,7 @@ end
 
 ---Executes the full CLI lifecycle against the provided argv.
 ---@param argv table? Array of arguments
----@param opts table? Optional overrides: { presentation = ..., composer = ..., composer_mode = "...", stdout = ..., stderr = ... }
+---@param opts table? Optional overrides: { presentation = ..., composer = ..., composer_mode = "...", stdout = ..., stderr = ..., invocation_id = ..., cancel = { requested = false } }
 ---@return integer Exit code (0 for success, non-zero for error)
 function App:run(argv, opts)
   argv = argv or (type(arg) == "table" and arg or {})
@@ -170,7 +170,7 @@ function App:run(argv, opts)
     host.mode = (opts.composer_mode == "json") and "ndjson" or opts.composer_mode
   end
 
-  local bus = events.create_bus()
+  local bus = events.create_bus(opts.invocation_id)
 
   -- 2. Subscribe Presentation Host to Event Bus with crash isolation (HOST-INV-04, Amendment 3)
   bus:on_any(function(evt)
@@ -269,6 +269,7 @@ function App:run(argv, opts)
     presentation = host,
     composer = host, -- backward-compatibility alias
     app = self,
+    cancel = opts.cancel,
   })
 
   -- Build Lifecycle DAG
@@ -302,10 +303,14 @@ function App:run(argv, opts)
     end,
 
     finalize = function(c, execute_err)
-      if execute_err then
+      local cancelled = context_mod.is_cancellation(execute_err)
+      if cancelled then
+        c:fail(tostring(execute_err), context_mod.CANCEL_EXIT_CODE)
+        c.bus:finalize_spans("interrupted")
+      elseif execute_err then
         c:fail(tostring(execute_err), 1)
       end
-      local status = c._failed and "failed" or "ok"
+      local status = cancelled and "interrupted" or (c._failed and "failed" or "ok")
       local exit_code = c._failed and (c._exit_code ~= 0 and c._exit_code or 1) or 0
       c.bus:emit("invocation_finish", {
         exit_code = exit_code,
