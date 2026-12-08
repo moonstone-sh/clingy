@@ -8,7 +8,7 @@ local init_cmd = require("clingy.cli.init")
 local app
 app = c.create({
   name = "clingy",
-  version = "0.9.0",
+  version = "0.10.0",
   description = "Deterministic Declarative CLI Engine for Lua",
 
   root = c.node({
