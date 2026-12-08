@@ -1,0 +1,486 @@
+{
+  "$defs": {
+    "CommandResult": {
+      "additionalProperties": true,
+      "description": "The command's output value: `ctx:result(data, message)`, or the value its handler returned (also when the command failed, unless it already emitted a result).",
+      "properties": {
+        "data": {"description":"The value. An empty Lua table encodes as `[]`."},
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "message": {"description":"Human-readable summary.","type":"string"},
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"result","description":"Always `result`."}
+      },
+      "required": ["invocation_id","protocol","sequence","timestamp","type"],
+      "title": "CommandResult",
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": true,
+      "description": "Why an invocation failed or was refused: argv that does not parse, `ctx:fail`, an error raised by the handler, cancellation, a presentation host that could not start. This is the event that carries refusal messages: a client that shows errors must read it.",
+      "properties": {
+        "exit_code": {"description":"The exit code the failure sets.","type":"integer"},
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "level": {
+          "description": "Severity, when it is not a failure (e.g. `error` for a host that did not resume).",
+          "enum": ["debug","info","warn","error","fatal"],
+          "title": "LogLevel"
+        },
+        "message": {"description":"Human-readable reason.","type":"string"},
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"diagnostic","description":"Always `diagnostic`."}
+      },
+      "required": ["invocation_id","message","protocol","sequence","timestamp","type"],
+      "title": "Diagnostic",
+      "type": "object"
+    },
+    "InvocationFinish": {
+      "additionalProperties": true,
+      "description": "The invocation ended. Last event of every invocation.",
+      "properties": {
+        "exit_code": {"description":"Process exit code: 0 on success, 130 when interrupted.","type":"integer"},
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "status": {"description":"How it ended.","enum":["ok","failed","interrupted"],"title":"Status"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"invocation_finish","description":"Always `invocation_finish`."}
+      },
+      "required": ["exit_code","invocation_id","protocol","sequence","status","timestamp","type"],
+      "title": "InvocationFinish",
+      "type": "object"
+    },
+    "InvocationStart": {
+      "additionalProperties": true,
+      "description": "The invocation began. First event of every invocation, even when its argv does not parse.",
+      "properties": {
+        "app_name": {"description":"The app's name.","type":"string"},
+        "command_path": {
+          "description": "The words from the root to that command (`[\"instance\", \"remove\"]`; empty for the root). Absent when argv did not parse.",
+          "items": {"type":"string"},
+          "type": "array"
+        },
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "target_command": {
+          "description": "Name of the command that runs (its last word; the root's name for the root). Absent when argv did not parse.",
+          "type": "string"
+        },
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"invocation_start","description":"Always `invocation_start`."},
+        "version": {"description":"The app's version.","type":"string"}
+      },
+      "required": ["invocation_id","protocol","sequence","timestamp","type"],
+      "title": "InvocationStart",
+      "type": "object"
+    },
+    "Log": {
+      "additionalProperties": true,
+      "description": "A log line (`ctx:log(level, message, metadata)`).",
+      "properties": {
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "level": {
+          "description": "Severity.",
+          "enum": ["debug","info","warn","error","fatal"],
+          "title": "LogLevel"
+        },
+        "message": {"description":"The text.","type":"string"},
+        "metadata": {"description":"Structured data the handler attached."},
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"log","description":"Always `log`."}
+      },
+      "required": ["invocation_id","level","message","protocol","sequence","timestamp","type"],
+      "title": "Log",
+      "type": "object"
+    },
+    "Milestone": {
+      "additionalProperties": true,
+      "description": "A notable step was reached (`ctx:milestone(message)`).",
+      "properties": {
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "message": {"description":"What was reached.","type":"string"},
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"milestone","description":"Always `milestone`."}
+      },
+      "required": ["invocation_id","protocol","sequence","timestamp","type"],
+      "title": "Milestone",
+      "type": "object"
+    },
+    "ProcessExit": {
+      "additionalProperties": true,
+      "description": "A managed process was reaped.",
+      "properties": {
+        "exit_code": {"description":"Its exit code.","type":"integer"},
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"process_exit","description":"Always `process_exit`."}
+      },
+      "required": ["exit_code","invocation_id","protocol","sequence","timestamp","type"],
+      "title": "ProcessExit",
+      "type": "object"
+    },
+    "ProcessIpcSend": {
+      "additionalProperties": true,
+      "description": "A control message was sent to a managed process.",
+      "properties": {
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "message": {"description":"The message."},
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"process_ipc_send","description":"Always `process_ipc_send`."}
+      },
+      "required": ["invocation_id","message","protocol","sequence","timestamp","type"],
+      "title": "ProcessIpcSend",
+      "type": "object"
+    },
+    "ProcessOutput": {
+      "additionalProperties": true,
+      "description": "Captured output of a managed process.",
+      "properties": {
+        "data": {"description":"The text, as captured.","type":"string"},
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "stream": {"description":"Which stream.","enum":["stdout","stderr"],"title":"Stream"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"process_output","description":"Always `process_output`."}
+      },
+      "required": ["data","invocation_id","protocol","sequence","stream","timestamp","type"],
+      "title": "ProcessOutput",
+      "type": "object"
+    },
+    "ProcessStart": {
+      "additionalProperties": true,
+      "description": "A managed process (`ctx:spawn`) started. `process_id` identifies it.",
+      "properties": {
+        "argv": {"description":"Its command line.","items":{"type":"string"},"type":"array"},
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "mode": {"description":"`capture`, `inherit`, `interactive` or `protocol`.","type":"string"},
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"process_start","description":"Always `process_start`."}
+      },
+      "required": ["argv","invocation_id","mode","protocol","sequence","timestamp","type"],
+      "title": "ProcessStart",
+      "type": "object"
+    },
+    "Progress": {
+      "additionalProperties": true,
+      "description": "Progress of a long task (`ctx:progress(task, percentage, message)`).",
+      "properties": {
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "message": {"description":"What is happening.","type":"string"},
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "percentage": {"description":"0-100, when known.","type":"number"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "task": {"description":"Which task.","type":"string"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"progress","description":"Always `progress`."}
+      },
+      "required": ["invocation_id","protocol","sequence","timestamp","type"],
+      "title": "Progress",
+      "type": "object"
+    },
+    "Signal": {
+      "additionalProperties": true,
+      "description": "An OS signal reached the invocation.",
+      "properties": {
+        "count": {"description":"How many times this signal arrived during the invocation.","type":"integer"},
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "raw_signal": {
+          "anyOf": [{"type":"string"},{"type":"integer"}],
+          "description": "As received (`SIGINT`, `2`, ...)."
+        },
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "signal": {
+          "description": "Normalized: `interrupt`, `terminate`, `hangup`, or `signal_<n>`.",
+          "type": "string"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"signal","description":"Always `signal`."}
+      },
+      "required": ["invocation_id","protocol","raw_signal","sequence","signal","timestamp","type"],
+      "title": "Signal",
+      "type": "object"
+    },
+    "SpanEnd": {
+      "additionalProperties": true,
+      "description": "A span closed. Spans still open when an invocation unwinds end as `interrupted`.",
+      "properties": {
+        "duration_ms": {
+          "description": "Wall time between span_start and span_end. Millisecond resolution on LuaJIT; whole seconds (a multiple of 1000) on plain Lua.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "name": {"description":"Span name.","type":"string"},
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "status": {"description":"How it ended.","enum":["ok","error","interrupted"],"title":"SpanStatus"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"span_end","description":"Always `span_end`."}
+      },
+      "required": ["duration_ms","invocation_id","name","protocol","sequence","status","timestamp","type"],
+      "title": "SpanEnd",
+      "type": "object"
+    },
+    "SpanStart": {
+      "additionalProperties": true,
+      "description": "A span (`ctx:span(name, fn)`) opened. `span_id` names it; `parent_span_id` is the enclosing span.",
+      "properties": {
+        "invocation_id": {
+          "description": "Unique id of the invocation (unique across processes, and within one session).",
+          "type": "string"
+        },
+        "name": {"description":"Span name.","type":"string"},
+        "parent_span_id": {"description":"That span's parent, for span events of nested spans.","type":"string"},
+        "process_id": {"description":"The managed process the event is about (process_* events).","type":"string"},
+        "protocol": {"const":"clingy.events.v1","description":"Always `clingy.events.v1`."},
+        "request_id": {
+          "description": "Session mode only: the `invoke` request that started the invocation.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "sequence": {
+          "description": "1, 2, 3, ... per invocation: strictly increasing by one.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "span_id": {"description":"The innermost open span, if any.","type":"string"},
+        "timestamp": {"description":"Unix time in seconds when the event was emitted.","type":"integer"},
+        "type": {"const":"span_start","description":"Always `span_start`."}
+      },
+      "required": ["invocation_id","name","protocol","sequence","timestamp","type"],
+      "title": "SpanStart",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/moonstone-sh/clingy/schemas/clingy.events.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One line of an invocation's event stream (`--json`, or inside a session). Readers ignore unknown fields and unknown types. Generated by scripts/protocol.lua from src/clingy/protocol.lua. Do not edit.",
+  "oneOf": [
+    {"$ref":"#/$defs/InvocationStart"},
+    {"$ref":"#/$defs/InvocationFinish"},
+    {"$ref":"#/$defs/SpanStart"},
+    {"$ref":"#/$defs/SpanEnd"},
+    {"$ref":"#/$defs/Progress"},
+    {"$ref":"#/$defs/Milestone"},
+    {"$ref":"#/$defs/Log"},
+    {"$ref":"#/$defs/Diagnostic"},
+    {"$ref":"#/$defs/CommandResult"},
+    {"$ref":"#/$defs/ProcessStart"},
+    {"$ref":"#/$defs/ProcessOutput"},
+    {"$ref":"#/$defs/ProcessExit"},
+    {"$ref":"#/$defs/ProcessIpcSend"},
+    {"$ref":"#/$defs/Signal"}
+  ],
+  "title": "clingy.events.v1"
+}

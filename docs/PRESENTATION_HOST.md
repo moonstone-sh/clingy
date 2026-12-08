@@ -99,6 +99,11 @@ Rather than treating all host failures identically, Clingy differentiates failur
 | **`finish`** | **Presentation Failure** | Recorded; primary domain invocation result and exit code are preserved. |
 | **`close`** | **Cleanup Error** | Executed in `scope:defer`; cleanup failures are caught and aggregated. |
 
+Contained failures (`handle_event`, `finish`, `flush`, `close`) are not silent: the first one of an invocation is
+written to stderr once (`clingy: presentation host failed in <phase>: ...`), never to stdout, which may carry
+the protocol. Pass `app:run(argv, { on_host_error = fun(err, phase, count) })` to receive every failure
+instead.
+
 ---
 
 ## 5. Explicit Host State Machine

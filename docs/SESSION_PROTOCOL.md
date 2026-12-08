@@ -7,16 +7,20 @@ invocations, so the client pays the start-up cost once and can answer prompts.
 
 ```lua
 local session = require("clingy.session")
-os.exit(session.serve(app)) -- stdin/stdout; or { input = ..., output = ..., poll = ... }
+os.exit(session.serve(app)) -- stdin/stdout; or { transport = ... } / { input = ..., output = ..., poll = ... }
 ```
 
-`serve` returns when the client sends `shutdown` or closes the input.
+`serve` returns when the client sends `shutdown` or closes the input. The session is a layer of its own over
+the engine, and the streams are a replaceable transport (a Unix socket ships too): see
+[SESSION_LAYERS.md](SESSION_LAYERS.md). Every field of every message is in the generated
+[PROTOCOL_REFERENCE.md](PROTOCOL_REFERENCE.md) and the JSON Schema files in [`schemas/`](../schemas/); typed
+clients for Rust, Python and Lua are described in SESSION_LAYERS.md.
 
 ## Requests (client → app)
 
 One JSON object per line. Requests are validated with Valua
-(`session.request_schemas`); an invalid one produces a `diagnostic` and the
-session keeps serving.
+(`session.request_schemas`, declared in `clingy.protocol`); an invalid one
+produces a `diagnostic` and the session keeps serving.
 
 | `type` | Fields | Meaning |
 | --- | --- | --- |
@@ -32,13 +36,18 @@ Two kinds of line share the output:
 1. **Invocation events** — the app's ordinary [`clingy.events.v1`](MACHINE_PROTOCOL.md)
    events (`invocation_start`, `span_start`, `progress`, `log`, `result`,
    `diagnostic`, `invocation_finish`, ...), unchanged except for one added
-   field, `request_id`. Their `sequence` is per invocation.
+   field, `request_id`. Their `sequence` is per invocation. Every invocation
+   has an `invocation_start` and an `invocation_finish`, also one whose argv
+   does not parse.
 2. **Session messages** — `protocol: "clingy.session.v1"`, with their own
-   strictly increasing `session_sequence` and a `timestamp`:
+   strictly increasing `session_sequence` and a `timestamp`. Both protocols
+   have a `diagnostic`: tell them apart by `protocol`. The events.v1 one says
+   why an invocation failed; the session one says a request could not be
+   applied. A client that shows errors reads both.
 
 | `type` | Fields | When |
 | --- | --- | --- |
-| `session_ready` | `app_name`, `version`, `commands` | First line, before any request is read. |
+| `session_ready` | `app_name`, `version`, `transport`, `commands` | First line, before any request is read. `transport` is `stdio`, `unix`, or a host's own name. |
 | `prompt` | `request_id`, `prompt_id`, `prompt_type` (`confirm`/`text`), `prompt`, `default` | A handler called `ctx:confirm` or `ctx:prompt`. The invocation waits for the matching `prompt_response`. |
 | `request_finish` | `request_id`, `exit_code`, `status` (`ok`/`failed`/`interrupted`) | Exactly once per `invoke`, including invokes that were invalid (exit 1), cancelled while queued, or left queued at shutdown (exit 130). |
 | `diagnostic` | `message`, `request_id` (when known) | A request could not be decoded or applied: invalid JSON, schema issues, unknown type, a `cancel` or `prompt_response` that matches nothing. |

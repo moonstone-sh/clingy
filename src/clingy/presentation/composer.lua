@@ -3,6 +3,12 @@ local prompt_mod = require("clingy.presentation.prompt")
 
 local M = {}
 
+local JSON_ESCAPES = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t", ["\b"] = "\\b", ["\f"] = "\\f" }
+for byte = 0, 31 do
+  local ch = string.char(byte)
+  JSON_ESCAPES[ch] = JSON_ESCAPES[ch] or string.format("\\u%04x", byte)
+end
+
 local function encode_json(val)
   local t = type(val)
   if t == "nil" then
@@ -11,9 +17,16 @@ local function encode_json(val)
     return val and "true" or "false"
   elseif t == "number" then
     if val ~= val or val == math.huge or val == -math.huge then return "null" end
+    -- Integral values print as integers on every runtime (Lua 5.4 floats
+    -- would print 3.0), so typed readers can declare integer fields.
+    if val == math.floor(val) and val > -2^53 and val < 2^53 then
+      return string.format("%d", val)
+    end
     return tostring(val)
   elseif t == "string" then
-    local s = val:gsub('\\', '\\\\'):gsub('"', '\\"'):gsub('\n', '\\n'):gsub('\r', '\\r'):gsub('\t', '\\t')
+    -- Every control character must be escaped, or the line is not JSON
+    -- (process output often carries ANSI escapes, \27).
+    local s = val:gsub('[%z\1-\31\\"]', JSON_ESCAPES)
     return '"' .. s .. '"'
   elseif t == "table" then
     local is_arr = true

@@ -1,0 +1,12 @@
+[package]
+name = "clingy-client"
+version = "0.10.0"
+edition = "2021"
+description = "Typed client for Clingy's clingy.events.v1 and clingy.session.v1 protocols"
+license = "Apache-2.0"
+repository = "https://github.com/moonstone-sh/clingy"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

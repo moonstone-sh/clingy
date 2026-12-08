@@ -25,7 +25,7 @@ jobs:
       - name: Install release tooling
         run: |
           sudo apt-get update
-          sudo apt-get install -y b3sum file fish jq libsqlite3-dev lsof pkg-config zsh zstd
+          sudo apt-get install -y b3sum file fish jq libsqlite3-dev lsof luajit pkg-config zsh zstd
       - name: Build Moonstone CLI
         working-directory: .ci/moonstone
         run: |
@@ -35,6 +35,14 @@ jobs:
         run: moon sync
       - name: Run test suite
         run: moon run test
+      - name: Check generated protocol files (schemas, reference, client types)
+        run: moon run protocol-check
+      - name: Test session mode over a pipe
+        run: moon run test-session-pipe
+      - name: Test the Python protocol client
+        run: moon run test-client-python
+      - name: Test the Rust protocol client
+        run: moon run test-client-rust
       - name: Test packaged shell completion
         run: CLINGY_REQUIRE_ALL_SHELLS=1 moon run test-packaged-completion
       - name: Test live-source zsh completion
