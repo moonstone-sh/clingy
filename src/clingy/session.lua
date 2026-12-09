@@ -1,39 +1,40 @@
----Session mode: serve one Clingy app to a long-lived client (a GUI, an editor,
----a test driver) over line-delimited JSON. See docs/SESSION_PROTOCOL.md.
+---The session layer: one Clingy app served to a long-lived client (a GUI, an
+---editor, a test driver, a daemon's clients) over a transport.
+---See docs/SESSION_PROTOCOL.md and docs/SESSION_LAYERS.md.
 ---
----Requests arrive one per line on `input`; output is the app's ordinary
----clingy.events.v1 stream, each event tagged with the `request_id` that caused
----it, plus a few session-level messages (protocol clingy.session.v1).
----Invocations run one at a time; requests that arrive meanwhile are queued.
-local v = require("valua")
+---Three layers, each usable without the next:
+---
+--- * engine (clingy.app, clingy.events): parse argv, run one invocation,
+---   emit clingy.events.v1 to a presentation host. Knows nothing of sessions.
+--- * session (this module): a long-lived host that multiplexes invocations
+---   over one connection: requests in (invoke, prompt_response, cancel,
+---   shutdown), the invocations' events out tagged with their request id, plus
+---   its own clingy.session.v1 messages. Invocations run one at a time;
+---   requests that arrive meanwhile are queued. Knows nothing of streams.
+--- * transport: moves lines. `stream_transport` (any read/write pair, stdio by
+---   default) and `clingy.session_io.unix_listen` (a Unix socket on LuaJIT)
+---   ship here; a host with its own I/O (an HTTP/SSE server, an event loop)
+---   writes one with the same four functions.
 local alter = require("alter")
 local alter_jsonc = require("alter_jsonc")
 local base = require("clingy.presentation.host").PresentationHost
 local context_mod = require("clingy.context")
 local encode_json = require("clingy.presentation.composer").encode_json
+local protocol = require("clingy.protocol")
 
 local M = {}
 
-M.PROTOCOL = "clingy.session.v1"
+M.PROTOCOL = protocol.SESSION
 
 -- ---------------------------------------------------------------------------
--- Request schemas
+-- Request schemas (declared in clingy.protocol)
 -- ---------------------------------------------------------------------------
-
-local id = v.pipe(v.string(), v.non_empty())
 
 ---@type table<string, any>
-M.request_schemas = {
-  invoke = v.object({ type = v.literal("invoke"), id = id, argv = v.array(v.string()) }),
-  prompt_response = v.object({
-    type = v.literal("prompt_response"),
-    id = id,
-    prompt_id = id,
-    value = v.optional(v.unknown()),
-  }),
-  cancel = v.object({ type = v.literal("cancel"), id = id }),
-  shutdown = v.object({ type = v.literal("shutdown") }),
-}
+M.request_schemas = {}
+for _, request in ipairs(protocol.requests) do
+  M.request_schemas[request.type] = request.schema
+end
 
 ---@class clingy.SessionRequest
 ---@field type "invoke"|"prompt_response"|"cancel"|"shutdown"
@@ -81,17 +82,9 @@ function M.decode_request(line)
   if not schema then
     return nil, "unknown request type " .. tostring(value.type), raw_id, raw_type
   end
-  local result = v.safe_parse(schema, value)
+  local result = require("valua").safe_parse(schema, value)
   if not result.success then
-    local issues = {}
-    for i, issue in ipairs(result.issues) do
-      local keys = {}
-      for j, segment in ipairs(issue.path or {}) do
-        keys[j] = tostring(segment.key)
-      end
-      issues[i] = (#keys > 0 and (table.concat(keys, ".") .. ": ") or "") .. issue.message
-    end
-    return nil, "invalid " .. value.type .. " request: " .. table.concat(issues, "; "), raw_id, raw_type
+    return nil, "invalid " .. value.type .. " request: " .. protocol.issues_text(result.issues), raw_id, raw_type
   end
   return result.output
 end
@@ -159,28 +152,104 @@ end
 -- Session
 -- ---------------------------------------------------------------------------
 
+-- ---------------------------------------------------------------------------
+-- Transports
+-- ---------------------------------------------------------------------------
+
+---What a session needs from a connection. Lines are whole JSON messages
+---without their newline.
+---@class clingy.SessionTransport
+---@field name string reported to the client as session_ready.transport
+---@field read fun(self: clingy.SessionTransport): string? the next request line, blocking; nil once the client is gone
+---@field poll? fun(self: clingy.SessionTransport): string? the next request line if one is ready, else nil at once. Without it a cancel reaches only queued requests and open prompts.
+---@field write fun(self: clingy.SessionTransport, line: string) send one message line; may raise once the client is gone
+---@field close? fun(self: clingy.SessionTransport)
+
+---A transport over a line reader and a writer: io.stdin/io.stdout, pipes,
+---or in-memory streams in tests.
+---@param input { read: fun(self: any, fmt: string): string? }
+---@param output { write: fun(self: any, ...: string), flush?: fun(self: any) }
+---@param poll? fun(): string?
+---@param name? string default "stdio"
+---@return clingy.SessionTransport
+function M.stream_transport(input, output, poll, name)
+  return {
+    name = name or "stdio",
+    read = function()
+      return input:read("*l")
+    end,
+    poll = poll and function()
+      return poll()
+    end or nil,
+    write = function(_, line)
+      output:write(line, "\n")
+      if output.flush then
+        output:flush()
+      end
+    end,
+  }
+end
+
+---The process's standard streams; flavored stdin (clingy.session_io): pollable
+---where the runtime allows it.
+---@return clingy.SessionTransport
+function M.stdio_transport()
+  local input, poll = require("clingy.session_io").stdio()
+  return M.stream_transport(input, io.stdout, poll, "stdio")
+end
+
+-- ---------------------------------------------------------------------------
+-- Session
+-- ---------------------------------------------------------------------------
+
 ---@class clingy.SessionOptions
+---@field transport? clingy.SessionTransport takes precedence over input/output/poll
 ---@field input? { read: fun(self: any, fmt: string): string? } line source; default: clingy.session_io.stdio()
 ---@field output? { write: fun(self: any, ...: string), flush?: fun(self: any) } (io.stdout by default)
 ---@field poll? fun(): string? non-blocking read of one complete line, or nil (default: the one session_io.stdio() gives with the default input). Without it, cancel takes effect only at prompts and for queued requests.
+---@field run_options? table extra app:run options for every invocation (e.g. composer_mode, stderr, on_host_error)
 
 ---@class clingy.Session
 ---@field app table
----@field input table
----@field output table
----@field poll? fun(): string?
+---@field transport clingy.SessionTransport
+---@field run_options table
 ---@field queue clingy.SessionRequest[]
 ---@field closing boolean
+---@field gone boolean the client can no longer be written to
 ---@field sequence integer
 ---@field current? { id: string, cancel: { requested: boolean, reason?: string }, prompt?: { prompt_id: string, answer?: any, answered?: boolean } }
 local Session = {}
 Session.__index = Session
 
+---A session over `transport`. Nothing is sent until `start`; `serve` runs
+---the whole loop. Hosts with their own loop drive `start`, `accept`, `step`
+---and `close` themselves.
+---@param app table a Clingy app (c.create)
+---@param transport clingy.SessionTransport
+---@param opts? { run_options?: table }
+---@return clingy.Session
+function M.new(app, transport, opts)
+  return setmetatable({
+    app = app,
+    transport = transport,
+    run_options = (opts and opts.run_options) or {},
+    queue = {},
+    closing = false,
+    gone = false,
+    sequence = 0,
+  }, Session)
+end
+
 ---@param fields table
 function Session:send(fields)
-  self.output:write(encode_json(fields), "\n")
-  if self.output.flush then
-    self.output:flush()
+  if self.gone then
+    return
+  end
+  local ok = pcall(self.transport.write, self.transport, encode_json(fields))
+  if not ok then
+    -- The client is gone: stop like a shutdown, without writing again.
+    self.gone = true
+    self:dispatch_side({ type = "shutdown" })
   end
 end
 
@@ -269,13 +338,14 @@ function Session:accept(line)
   self:dispatch_side(request)
 end
 
----Drain whatever input is available without blocking (requires opts.poll).
+---Drain whatever input is available without blocking (needs transport.poll).
 function Session:pump()
-  if not self.poll then
+  local poll = self.transport.poll
+  if not poll or self.gone then
     return
   end
   while true do
-    local line = self.poll()
+    local line = poll(self.transport)
     if not line then
       return
     end
@@ -286,7 +356,7 @@ end
 ---Block for the next line. EOF closes the session (and cancels the current run).
 ---@return boolean got_line
 function Session:read_blocking()
-  local line = self.input:read("*l")
+  local line = not self.gone and self.transport:read() or nil
   if line == nil then
     self:dispatch_side({ type = "shutdown" })
     return false
@@ -351,16 +421,83 @@ function SessionHost:prompt(request)
   return prompt.answer
 end
 
+---Run one invocation through the engine, as the client's request `request`.
 ---@param request clingy.SessionRequest
 function Session:run(request)
   local cancel = { requested = false }
   self.current = { id = assert(request.id), cancel = cancel }
-  local code = self.app:run(request.argv, {
-    presentation = SessionHost.new(self, request.id),
-    cancel = cancel,
-  })
+  local run_opts = {}
+  for k, value in pairs(self.run_options) do
+    run_opts[k] = value
+  end
+  run_opts.presentation = SessionHost.new(self, request.id)
+  run_opts.cancel = cancel
+  local code = self.app:run(request.argv, run_opts)
   self.current = nil
   self:finish(request.id, code)
+end
+
+---Greet the client: session_ready with the command graph.
+function Session:start()
+  local graph = self.app._graph
+  self:send_session("session_ready", {
+    app_name = graph and graph.name,
+    version = graph and graph.version,
+    transport = self.transport.name,
+    commands = M.commands(self.app),
+  })
+end
+
+---Run the next queued invocation, if any. Returns whether one ran.
+---@return boolean
+function Session:step()
+  if self.closing then
+    return false
+  end
+  local request = table.remove(self.queue, 1)
+  if not request then
+    return false
+  end
+  self:run(request)
+  return true
+end
+
+---Finish what is still queued (it never ran), say goodbye, close the transport.
+function Session:close()
+  for _, queued in ipairs(self.queue) do
+    self:finish(queued.id, context_mod.CANCEL_EXIT_CODE)
+  end
+  self.queue = {}
+  self:send_session("session_closed", {})
+  if self.transport.close then
+    pcall(self.transport.close, self.transport)
+  end
+end
+
+---The whole loop: start, then run requests as they arrive until shutdown or
+---the end of input, then close.
+function Session:loop()
+  self:start()
+  while not self.closing do
+    if not self:step() and not self:read_blocking() then
+      break
+    end
+  end
+  self:close()
+end
+
+---@param opts? clingy.SessionOptions
+---@return clingy.SessionTransport
+local function transport_from(opts)
+  if opts.transport then
+    return opts.transport
+  end
+  if not opts.input then
+    -- Flavored: a pollable stdin where the runtime has one (session_io@luajit).
+    local input, poll = require("clingy.session_io").stdio()
+    return M.stream_transport(input, opts.output or io.stdout, poll, "stdio")
+  end
+  return M.stream_transport(opts.input, opts.output or io.stdout, opts.poll, "stdio")
 end
 
 ---Serve `app` until shutdown or end of input. Returns 0.
@@ -369,38 +506,31 @@ end
 ---@return integer
 function M.serve(app, opts)
   opts = opts or {}
-  local input, poll = opts.input, opts.poll
-  if not input then
-    -- Flavored: a pollable stdin where the runtime has one (session_io@luajit).
-    input, poll = require("clingy.session_io").stdio()
+  M.new(app, transport_from(opts), opts):loop()
+  return 0
+end
+
+---Serve `app` on a Unix socket, one client at a time: each connection is a
+---session of its own (session_ready ... session_closed); a client's shutdown
+---ends its session, not the server. Other clients wait in the listen backlog.
+---LuaJIT on POSIX only (clingy.session_io@luajit).
+---@param app table
+---@param path string socket path; created with mode 0600
+---@param opts? { connections?: integer, run_options?: table, on_listen?: fun(path: string) } `connections`: stop after that many (default: serve forever)
+---@return integer
+function M.serve_unix(app, path, opts)
+  opts = opts or {}
+  local listener = require("clingy.session_io").unix_listen(path)
+  if opts.on_listen then
+    opts.on_listen(path)
   end
-  local self = setmetatable({
-    app = app,
-    input = input,
-    output = opts.output or io.stdout,
-    poll = poll,
-    queue = {},
-    closing = false,
-    sequence = 0,
-  }, Session)
-  self:send_session("session_ready", {
-    app_name = app._graph and app._graph.name,
-    version = app._graph and app._graph.version,
-    commands = M.commands(app),
-  })
-  while not self.closing do
-    local request = table.remove(self.queue, 1)
-    if request then
-      self:run(request)
-    elseif not self:read_blocking() then
-      break
-    end
+  local served = 0
+  while not opts.connections or served < opts.connections do
+    local transport = listener:accept()
+    served = served + 1
+    M.new(app, transport, opts):loop()
   end
-  -- Requests still queued at shutdown never ran: tell the client.
-  for _, queued in ipairs(self.queue) do
-    self:finish(queued.id, context_mod.CANCEL_EXIT_CODE)
-  end
-  self:send_session("session_closed", {})
+  listener:close()
   return 0
 end
 

@@ -1,0 +1,173 @@
+{
+  "$defs": {
+    "Prompt": {
+      "additionalProperties": true,
+      "description": "A handler called `ctx:confirm` or `ctx:prompt`; the invocation waits for a `prompt_response` with this `prompt_id`.",
+      "properties": {
+        "default": {"description":"What a `null` or missing answer means."},
+        "prompt": {"description":"The question.","type":"string"},
+        "prompt_id": {"description":"Answer with this id.","minLength":1,"type":"string"},
+        "prompt_type": {"description":"What kind of answer.","enum":["confirm","text"],"title":"PromptType"},
+        "protocol": {"const":"clingy.session.v1","description":"Always `clingy.session.v1`."},
+        "request_id": {"description":"The request whose invocation asks.","minLength":1,"type":"string"},
+        "session_sequence": {
+          "description": "1, 2, 3, ... over the session's own messages (events keep their per-invocation `sequence`).",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "timestamp": {"description":"Unix time in seconds.","type":"integer"},
+        "type": {"const":"prompt","description":"Always `prompt`."}
+      },
+      "required": ["prompt_id","prompt_type","protocol","request_id","session_sequence","timestamp","type"],
+      "title": "Prompt",
+      "type": "object"
+    },
+    "RequestFinish": {
+      "additionalProperties": true,
+      "description": "Exactly once per `invoke`: after the invocation's `invocation_finish`, or alone when it never ran (invalid request: exit 1; cancelled while queued or still queued at shutdown: exit 130).",
+      "properties": {
+        "exit_code": {"description":"Its exit code.","type":"integer"},
+        "protocol": {"const":"clingy.session.v1","description":"Always `clingy.session.v1`."},
+        "request_id": {"description":"The finished request.","minLength":1,"type":"string"},
+        "session_sequence": {
+          "description": "1, 2, 3, ... over the session's own messages (events keep their per-invocation `sequence`).",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "status": {"description":"How it ended.","enum":["ok","failed","interrupted"],"title":"Status"},
+        "timestamp": {"description":"Unix time in seconds.","type":"integer"},
+        "type": {"const":"request_finish","description":"Always `request_finish`."}
+      },
+      "required": ["exit_code","protocol","request_id","session_sequence","status","timestamp","type"],
+      "title": "RequestFinish",
+      "type": "object"
+    },
+    "SessionClosed": {
+      "additionalProperties": true,
+      "description": "Last message: the session ended (shutdown, or the client closed its side).",
+      "properties": {
+        "protocol": {"const":"clingy.session.v1","description":"Always `clingy.session.v1`."},
+        "session_sequence": {
+          "description": "1, 2, 3, ... over the session's own messages (events keep their per-invocation `sequence`).",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "timestamp": {"description":"Unix time in seconds.","type":"integer"},
+        "type": {"const":"session_closed","description":"Always `session_closed`."}
+      },
+      "required": ["protocol","session_sequence","timestamp","type"],
+      "title": "SessionClosed",
+      "type": "object"
+    },
+    "SessionDiagnostic": {
+      "additionalProperties": true,
+      "description": "A request could not be decoded or applied: invalid JSON, schema issues, unknown type, a `cancel` or `prompt_response` that matches nothing. Not to be confused with the events.v1 `diagnostic`, which explains why an invocation failed.",
+      "properties": {
+        "message": {"description":"What was wrong.","type":"string"},
+        "protocol": {"const":"clingy.session.v1","description":"Always `clingy.session.v1`."},
+        "request_id": {
+          "description": "The request it concerns, when it could be read.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "session_sequence": {
+          "description": "1, 2, 3, ... over the session's own messages (events keep their per-invocation `sequence`).",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "timestamp": {"description":"Unix time in seconds.","type":"integer"},
+        "type": {"const":"diagnostic","description":"Always `diagnostic`."}
+      },
+      "required": ["message","protocol","session_sequence","timestamp","type"],
+      "title": "SessionDiagnostic",
+      "type": "object"
+    },
+    "SessionReady": {
+      "additionalProperties": true,
+      "description": "First message, sent before any request is read.",
+      "properties": {
+        "app_name": {"description":"The app's name.","type":"string"},
+        "commands": {
+          "description": "Every node of the command graph, root first, so a client can build menus and forms without parsing help.",
+          "items": {
+            "additionalProperties": true,
+            "description": "One node of the command graph.",
+            "properties": {
+              "declarations": {
+                "description": "Its own arguments, options and flags.",
+                "items": {
+                  "additionalProperties": true,
+                  "description": "One argument, option or flag of a command.",
+                  "properties": {
+                    "choices": {"description":"Allowed values, for a picklist.","items":{},"type":"array"},
+                    "key": {"description":"Result key (`ctx.args[key]`).","type":"string"},
+                    "kind": {"description":"`arg`, `option` or `flag`.","type":"string"},
+                    "multiple": {
+                      "description": "Whether it may repeat (its value is then an array).",
+                      "type": "boolean"
+                    },
+                    "names": {
+                      "description": "Aliases that reach it (`-o`, `--output`); absent for positionals.",
+                      "items": {"type":"string"},
+                      "type": "array"
+                    },
+                    "required": {"description":"Whether it must occur at least once.","type":"boolean"},
+                    "type": {
+                      "description": "Valua type of its value (`string`, `integer`, `picklist`, ...), when known.",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["key","kind","multiple","required"],
+                  "title": "Declaration",
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "description": {"description":"Its description, when it has one.","type":"string"},
+              "path": {
+                "description": "The words from the root to this command; empty for the root.",
+                "items": {"type":"string"},
+                "type": "array"
+              },
+              "runnable": {
+                "description": "Whether it has a handler (a group without one only routes).",
+                "type": "boolean"
+              }
+            },
+            "required": ["declarations","path","runnable"],
+            "title": "Command",
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "protocol": {"const":"clingy.session.v1","description":"Always `clingy.session.v1`."},
+        "session_sequence": {
+          "description": "1, 2, 3, ... over the session's own messages (events keep their per-invocation `sequence`).",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "timestamp": {"description":"Unix time in seconds.","type":"integer"},
+        "transport": {
+          "description": "How the client is connected: `stdio`, `unix`, or a host's own name.",
+          "type": "string"
+        },
+        "type": {"const":"session_ready","description":"Always `session_ready`."},
+        "version": {"description":"The app's version.","type":"string"}
+      },
+      "required": ["commands","protocol","session_sequence","timestamp","type"],
+      "title": "SessionReady",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/moonstone-sh/clingy/schemas/clingy.session.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A session-level line a session sends; the same stream also carries clingy.events.v1 events with a `request_id`. Readers ignore unknown fields and unknown types. Generated by scripts/protocol.lua from src/clingy/protocol.lua. Do not edit.",
+  "oneOf": [
+    {"$ref":"#/$defs/SessionReady"},
+    {"$ref":"#/$defs/Prompt"},
+    {"$ref":"#/$defs/RequestFinish"},
+    {"$ref":"#/$defs/SessionDiagnostic"},
+    {"$ref":"#/$defs/SessionClosed"}
+  ],
+  "title": "clingy.session.v1 messages"
+}

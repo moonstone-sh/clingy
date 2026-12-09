@@ -191,6 +191,7 @@ end
 
 ---Emits a result event.
 function Context:result(data, msg)
+  self._result_emitted = true
   if self.bus then
     self.bus:emit("result", {
       data = data,

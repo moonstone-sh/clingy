@@ -12,4 +12,13 @@ function M.stdio()
   return io.stdin, nil
 end
 
+---Unix domain sockets need the FFI (clingy.session_io@luajit on POSIX).
+function M.unix_listen(_)
+  error("clingy.session_io: Unix socket sessions need LuaJIT on Linux, macOS or BSD", 2)
+end
+
+function M.unix_connect(_)
+  error("clingy.session_io: Unix socket sessions need LuaJIT on Linux, macOS or BSD", 2)
+end
+
 return M

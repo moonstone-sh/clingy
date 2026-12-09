@@ -62,7 +62,7 @@ end
 
 ---Executes the full CLI lifecycle against the provided argv.
 ---@param argv table? Array of arguments
----@param opts table? Optional overrides: { presentation = ..., composer = ..., composer_mode = "...", stdout = ..., stderr = ..., invocation_id = ..., cancel = { requested = false } }
+---@param opts table? Optional overrides: { presentation = ..., composer = ..., composer_mode = "...", stdout = ..., stderr = ..., invocation_id = ..., cancel = { requested = false }, on_host_error = fun(err, phase, count) }
 ---@return integer Exit code (0 for success, non-zero for error)
 function App:run(argv, opts)
   argv = argv or (type(arg) == "table" and arg or {})
@@ -172,23 +172,73 @@ function App:run(argv, opts)
 
   local bus = events.create_bus(opts.invocation_id)
 
+  -- Host failures are contained (HOST-INV-04) but never silent: the first one
+  -- of an invocation goes to stderr, never to stdout, which may carry the
+  -- protocol. `opts.on_host_error(err, phase, count)` replaces that report and
+  -- sees every failure.
+  local host_failures = 0
+  local function host_call(phase, fn)
+    local ok, err = pcall(fn)
+    if ok then
+      return
+    end
+    host_failures = host_failures + 1
+    if opts.on_host_error then
+      pcall(opts.on_host_error, err, phase, host_failures)
+    elseif host_failures == 1 then
+      local stderr = opts.stderr or io.stderr
+      pcall(function()
+        stderr:write(string.format(
+          "clingy: presentation host failed in %s: %s (further host failures in this invocation are not reported)\n",
+          phase, tostring(err)))
+      end)
+    end
+  end
+
   -- 2. Subscribe Presentation Host to Event Bus with crash isolation (HOST-INV-04, Amendment 3)
   bus:on_any(function(evt)
-    pcall(function()
+    host_call("handle_event", function()
       if host.handle_event then
         host:handle_event(evt)
       end
     end)
   end)
 
+  -- An invocation that ends before its lifecycle runs (its host did not start,
+  -- its argv did not parse) still opens and closes like any other, so a
+  -- client can rely on invocation_start first and invocation_finish last.
+  local function fail_early(message, err)
+    bus:emit("invocation_start", {
+      app_name = self._graph.name,
+      version = self._graph.version,
+    })
+    bus:emit("diagnostic", {
+      message = message,
+      exit_code = 1,
+    })
+    bus:emit("invocation_finish", {
+      exit_code = 1,
+      status = "failed",
+    })
+    host_call("finish", function()
+      if host.finish then
+        host:finish({
+          status = "failed",
+          exit_code = 1,
+          error = err,
+        })
+      end
+    end)
+  end
+
   -- 3. Structured Scope Lifetime for Presentation Host (HOST-INV-06)
   local scope_mod = require("clingy.scope")
   local root_scope = scope_mod.create_scope()
   root_scope:defer(function()
-    pcall(function()
+    host_call("flush", function()
       if host.flush then host:flush() end
     end)
-    pcall(function()
+    host_call("close", function()
       if host.close then host:close() end
     end)
   end)
@@ -204,20 +254,7 @@ function App:run(argv, opts)
       })
     end)
     if not ok_start then
-      bus:emit("diagnostic", {
-        type = "diagnostic",
-        message = "Fatal presentation initialization error: " .. tostring(start_err),
-        exit_code = 1,
-      })
-      pcall(function()
-        if host.finish then
-          host:finish({
-            status = "failed",
-            exit_code = 1,
-            error = start_err,
-          })
-        end
-      end)
+      fail_early("Fatal presentation initialization error: " .. tostring(start_err), start_err)
       root_scope:unwind("error", start_err)
       return 1
     end
@@ -227,26 +264,21 @@ function App:run(argv, opts)
   local ok_parse, parsed_or_err = pcall(parser.parse, self._graph, argv)
 
   if not ok_parse then
-    bus:emit("diagnostic", {
-      type = "diagnostic",
-      message = tostring(parsed_or_err),
-      exit_code = 1,
-    })
-    pcall(function()
-      if host.finish then
-        host:finish({
-          status = "failed",
-          exit_code = 1,
-          error = parsed_or_err,
-        })
-      end
-    end)
+    -- A usage error is for the user: drop the parser's source position.
+    local message = tostring(parsed_or_err):gsub("^[^\n]-%.lua:%d+: ", "")
+    fail_early(message, parsed_or_err)
     root_scope:unwind("error", parsed_or_err)
     return 1
   end
 
   local parsed = parsed_or_err
   local target_node = parsed.target_node
+
+  -- The words from the root to the target: route segments after the root.
+  local command_path = {}
+  for i = 2, #parsed.route do
+    command_path[#command_path + 1] = parsed.route[i].node
+  end
 
   -- If using default composer without explicit mode, adapt to parsed flags
   if is_default_composer and host.mode and not opts.composer_mode then
@@ -290,13 +322,17 @@ function App:run(argv, opts)
         app_name = self._graph.name,
         version = self._graph.version,
         target_command = target_node.name,
+        command_path = command_path,
       })
     end,
 
     run = function(c)
       if target_node.handler then
         local res = target_node.handler(c)
-        if res ~= nil and not c._failed then
+        -- The returned value is the result, also when the command failed
+        -- (structured failure data), unless the handler failed after
+        -- emitting its result itself.
+        if res ~= nil and not (c._failed and c._result_emitted) then
           c:result(res)
         end
       end
@@ -316,7 +352,7 @@ function App:run(argv, opts)
         exit_code = exit_code,
         status = status,
       })
-      pcall(function()
+      host_call("finish", function()
         if host.finish then
           host:finish({
             status = status,

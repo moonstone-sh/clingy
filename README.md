@@ -244,6 +244,9 @@ and the [built format](docs/BUILT_FORMAT.md).
 - [Runtime lifecycle](docs/RUNTIME_LIFECYCLE.md)
 - [Output and events](docs/OUTPUT_AND_EVENTS.md)
 - [Session protocol](docs/SESSION_PROTOCOL.md): serve an app to a long-lived client over line-delimited JSON
+- [Engine, session, transport](docs/SESSION_LAYERS.md): the layers, the Unix socket transport, the HTTP/SSE binding
+- [Protocol reference](docs/PROTOCOL_REFERENCE.md) (generated) and [JSON Schema](schemas/); typed clients in
+  [Rust](clients/rust/), [Python](clients/python/) and Lua (`clingy.client`)
 - [Build time and run time](docs/BUILD_TIME.md), [built format](docs/BUILT_FORMAT.md)
 
 ## License

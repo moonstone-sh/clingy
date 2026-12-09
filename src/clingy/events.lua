@@ -1,4 +1,5 @@
 local util = require("clingy.util")
+local clock = require("clingy.clock")
 
 local M = {}
 
@@ -95,7 +96,7 @@ function EventEmitter:start_span(name, parent_id)
     span_id = span_id,
     parent_span_id = parent_id or self.current_span_id,
     name = name,
-    start_time = os.time(),
+    start_ms = clock.now_ms(),
     ended = false,
   }
   self.spans[span_id] = span
@@ -117,7 +118,7 @@ function EventEmitter:end_span(span_id, status)
       parent_span_id = span.parent_span_id,
       name = span.name,
       status = status or "ok",
-      duration_ms = (os.time() - span.start_time) * 1000,
+      duration_ms = math.max(0, math.floor(clock.now_ms() - span.start_ms)),
     })
     if self.current_span_id == span_id then
       self.current_span_id = span.parent_span_id
@@ -135,7 +136,7 @@ function EventEmitter:finalize_spans(status)
         parent_span_id = span.parent_span_id,
         name = span.name,
         status = status or "interrupted",
-        duration_ms = (os.time() - span.start_time) * 1000,
+        duration_ms = math.max(0, math.floor(clock.now_ms() - span.start_ms)),
       })
     end
   end

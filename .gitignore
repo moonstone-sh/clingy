@@ -12,3 +12,7 @@ zig-out/
 # OS
 .DS_Store
 
+
+# Clients
+clients/rust/target/
+__pycache__/

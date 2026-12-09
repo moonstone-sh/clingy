@@ -30,6 +30,7 @@ local suites = {
   "tests.presentation.subprocess_handoff_spec",
   "tests.presentation.test_hosts_spec",
   "tests.presentation.session_spec",
+  "tests.presentation.protocol_spec",
   "tests.substrate.composer_synthetic_spec",
 }
 
