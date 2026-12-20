@@ -47,6 +47,9 @@ Minimizes terminal noise:
 Emits line-delimited JSON for machine ingestion:
 - Each event is a single JSON line conforming to `clingy.events.v1`.
 - Backwards-compatible with the legacy mode name `"json"`.
+- Open: a command's extra fields (`code`, `args`, anything a handler passes in
+  an emitter's table form) are written as they are, never dropped or renamed
+  ([ERRORS.md](ERRORS.md#extra-fields)). The human modes show the `message`.
 
 ```json
 {"protocol":"clingy.events.v1","type":"log","level":"info","message":"Connecting to server","sequence":1,"timestamp":1757134800}

@@ -230,6 +230,8 @@ local event_specs = {
       field("message", v.string(), "Human-readable reason."),
       field("exit_code", v.integer(), "The exit code the failure sets.", "optional"),
       field("level", M.types.LogLevel, "Severity, when it is not a failure (e.g. `error` for a host that did not resume).", "optional"),
+      field("code", v.pipe(v.string(), v.pattern("^[a-z][a-z0-9_]*$")), "What failed, as a stable snake_case id a program can branch on (`clingy.error`, docs/ERRORS.md). The application's own codes, or Clingy's: `invalid_args`, `cancelled`, `presentation_failed`.", "optional"),
+      field("args", v.record(v.string(), v.unknown()), "What the code is about (ids, numbers, strings), as the code documents. Absent when it has none (Clingy leaves out an empty table).", "optional"),
     },
   },
   {

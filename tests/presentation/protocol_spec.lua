@@ -61,6 +61,7 @@ describe("Protocol declarations (clingy.protocol)", function()
       invoke("e", { "everything", "--label=x" }),
       invoke("f", { "fail-with-data" }),
       invoke("b", { "boom" }),
+      invoke("c", { "coded" }),
       invoke("p", { "--nope" }),
       invoke("g", { "group", "sub", "leaf", "a" }),
       invoke("q", { "ask" }),

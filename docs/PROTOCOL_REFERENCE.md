@@ -111,6 +111,8 @@ Why an invocation failed or was refused: argv that does not parse, `ctx:fail`, a
 | `message` | string | yes | Human-readable reason. |
 | `exit_code` | integer | no | The exit code the failure sets. |
 | `level` | [LogLevel](#loglevel) | no | Severity, when it is not a failure (e.g. `error` for a host that did not resume). |
+| `code` | string | no | What failed, as a stable snake_case id a program can branch on (`clingy.error`, docs/ERRORS.md). The application's own codes, or Clingy's: `invalid_args`, `cancelled`, `presentation_failed`. |
+| `args` | object | no | What the code is about (ids, numbers, strings), as the code documents. Absent when it has none (Clingy leaves out an empty table). |
 
 ### `result`
 

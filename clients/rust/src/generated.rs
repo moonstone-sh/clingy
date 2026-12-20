@@ -9,7 +9,7 @@ pub const EVENTS_PROTOCOL: &str = "clingy.events.v1";
 pub const SESSION_PROTOCOL: &str = "clingy.session.v1";
 
 /// How an invocation ended: `ok` (exit 0), `failed` (any other code), `interrupted` (cancelled, exit 130).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum Status {
     #[serde(rename = "ok")]
     Ok,
@@ -17,13 +17,14 @@ pub enum Status {
     Failed,
     #[serde(rename = "interrupted")]
     Interrupted,
-    /// A value this version does not know.
+    /// A value this version does not know (and the default, so payloads can derive Default).
     #[serde(other)]
+    #[default]
     Unknown,
 }
 
 /// How a span ended: `ok`, `error` (its function raised), `interrupted` (cancelled, or still open when the invocation unwound).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum SpanStatus {
     #[serde(rename = "ok")]
     Ok,
@@ -31,13 +32,14 @@ pub enum SpanStatus {
     Error,
     #[serde(rename = "interrupted")]
     Interrupted,
-    /// A value this version does not know.
+    /// A value this version does not know (and the default, so payloads can derive Default).
     #[serde(other)]
+    #[default]
     Unknown,
 }
 
 /// Severity. Handlers choose it (`ctx:log(level, ...)`), so a reader should accept other strings too.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum LogLevel {
     #[serde(rename = "debug")]
     Debug,
@@ -49,37 +51,40 @@ pub enum LogLevel {
     Error,
     #[serde(rename = "fatal")]
     Fatal,
-    /// A value this version does not know.
+    /// A value this version does not know (and the default, so payloads can derive Default).
     #[serde(other)]
+    #[default]
     Unknown,
 }
 
 /// Which output stream of a managed process.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum Stream {
     #[serde(rename = "stdout")]
     Stdout,
     #[serde(rename = "stderr")]
     Stderr,
-    /// A value this version does not know.
+    /// A value this version does not know (and the default, so payloads can derive Default).
     #[serde(other)]
+    #[default]
     Unknown,
 }
 
 /// `confirm` expects a boolean answer, `text` a string.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum PromptType {
     #[serde(rename = "confirm")]
     Confirm,
     #[serde(rename = "text")]
     Text,
-    /// A value this version does not know.
+    /// A value this version does not know (and the default, so payloads can derive Default).
     #[serde(other)]
+    #[default]
     Unknown,
 }
 
 /// One argument, option or flag of a command.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Declaration {
     /// Allowed values, for a picklist.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -101,7 +106,7 @@ pub struct Declaration {
 }
 
 /// One node of the command graph.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Command {
     /// Its own arguments, options and flags.
     pub declarations: Vec<Declaration>,
@@ -115,7 +120,7 @@ pub struct Command {
 }
 
 /// The invocation began. First event of every invocation, even when its argv does not parse.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct InvocationStart {
     /// The app's name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -129,35 +134,35 @@ pub struct InvocationStart {
     /// The words from the root to that command (`["instance", "remove"]`; empty for the root). Absent when argv did not parse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command_path: Option<Vec<String>>,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// The invocation ended. Last event of every invocation.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct InvocationFinish {
     /// Process exit code: 0 on success, 130 when interrupted.
     pub exit_code: i64,
     /// How it ended.
     pub status: Status,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// A span (`ctx:span(name, fn)`) opened. `span_id` names it; `parent_span_id` is the enclosing span.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct SpanStart {
     /// Span name.
     pub name: String,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// A span closed. Spans still open when an invocation unwinds end as `interrupted`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct SpanEnd {
     /// Span name.
     pub name: String,
@@ -165,13 +170,13 @@ pub struct SpanEnd {
     pub status: SpanStatus,
     /// Wall time between span_start and span_end. Millisecond resolution on LuaJIT; whole seconds (a multiple of 1000) on plain Lua.
     pub duration_ms: i64,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// Progress of a long task (`ctx:progress(task, percentage, message)`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Progress {
     /// Which task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -182,24 +187,24 @@ pub struct Progress {
     /// What is happening.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// A notable step was reached (`ctx:milestone(message)`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Milestone {
     /// What was reached.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// A log line (`ctx:log(level, message, metadata)`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Log {
     /// Severity.
     pub level: LogLevel,
@@ -208,13 +213,13 @@ pub struct Log {
     /// Structured data the handler attached.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<Value>,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// Why an invocation failed or was refused: argv that does not parse, `ctx:fail`, an error raised by the handler, cancellation, a presentation host that could not start. This is the event that carries refusal messages: a client that shows errors must read it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Diagnostic {
     /// Human-readable reason.
     pub message: String,
@@ -224,13 +229,19 @@ pub struct Diagnostic {
     /// Severity, when it is not a failure (e.g. `error` for a host that did not resume).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level: Option<LogLevel>,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// What failed, as a stable snake_case id a program can branch on (`clingy.error`, docs/ERRORS.md). The application's own codes, or Clingy's: `invalid_args`, `cancelled`, `presentation_failed`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// What the code is about (ids, numbers, strings), as the code documents. Absent when it has none (Clingy leaves out an empty table).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub args: Option<serde_json::Map<String, Value>>,
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// The command's output value: `ctx:result(data, message)`, or the value its handler returned (also when the command failed, unless it already emitted a result).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct CommandResult {
     /// The value. An empty Lua table encodes as `[]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -238,57 +249,57 @@ pub struct CommandResult {
     /// Human-readable summary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// A managed process (`ctx:spawn`) started. `process_id` identifies it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct ProcessStart {
     /// Its command line.
     pub argv: Vec<String>,
     /// `capture`, `inherit`, `interactive` or `protocol`.
     pub mode: String,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// Captured output of a managed process.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct ProcessOutput {
     /// Which stream.
     pub stream: Stream,
     /// The text, as captured.
     pub data: String,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// A managed process was reaped.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct ProcessExit {
     /// Its exit code.
     pub exit_code: i64,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// A control message was sent to a managed process.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct ProcessIpcSend {
     /// The message.
     pub message: Value,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// An OS signal reached the invocation.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Signal {
     /// As received (`SIGINT`, `2`, ...).
     pub raw_signal: Value,
@@ -297,7 +308,7 @@ pub struct Signal {
     /// How many times this signal arrived during the invocation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub count: Option<i64>,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
@@ -367,7 +378,7 @@ pub struct Event {
 }
 
 /// First message, sent before any request is read.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct SessionReady {
     /// The app's name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -380,13 +391,13 @@ pub struct SessionReady {
     pub transport: Option<String>,
     /// Every node of the command graph, root first, so a client can build menus and forms without parsing help.
     pub commands: Vec<Command>,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// A handler called `ctx:confirm` or `ctx:prompt`; the invocation waits for a `prompt_response` with this `prompt_id`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Prompt {
     /// The request whose invocation asks.
     pub request_id: String,
@@ -400,13 +411,13 @@ pub struct Prompt {
     /// What a `null` or missing answer means.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// Exactly once per `invoke`: after the invocation's `invocation_finish`, or alone when it never ran (invalid request: exit 1; cancelled while queued or still queued at shutdown: exit 130).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct RequestFinish {
     /// The finished request.
     pub request_id: String,
@@ -414,28 +425,28 @@ pub struct RequestFinish {
     pub exit_code: i64,
     /// How it ended.
     pub status: Status,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// A request could not be decoded or applied: invalid JSON, schema issues, unknown type, a `cancel` or `prompt_response` that matches nothing. Not to be confused with the events.v1 `diagnostic`, which explains why an invocation failed.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct SessionDiagnostic {
     /// What was wrong.
     pub message: String,
     /// The request it concerns, when it could be read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_id: Option<String>,
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
 
 /// Last message: the session ended (shutdown, or the client closed its side).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct SessionClosed {
-    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }
@@ -473,7 +484,7 @@ pub struct SessionMessage {
 }
 
 /// Run the app with `argv`, as if from a command line. Invocations run one at a time, in arrival order.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct InvokeRequest {
     /// Chosen by the client; unique among its open requests. Every message about this invocation carries it as `request_id`.
     pub id: String,
@@ -482,7 +493,7 @@ pub struct InvokeRequest {
 }
 
 /// Answer an open `prompt`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct PromptResponseRequest {
     /// The request that asked.
     pub id: String,
@@ -494,14 +505,14 @@ pub struct PromptResponseRequest {
 }
 
 /// Cancel a queued or running request. Cancellation is cooperative: a running command stops at its next checkpoint.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct CancelRequest {
     /// The request to cancel.
     pub id: String,
 }
 
 /// Cancel the running request, finish the queued ones as interrupted, and close. Closing the input has the same effect.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct ShutdownRequest {}
 
 /// The payload of a clingy.session.v1 request, by `type`.

@@ -6,6 +6,49 @@ local M = {}
 local EventEmitter = {}
 EventEmitter.__index = EventEmitter
 
+-- Reserved fields (docs/ERRORS.md#extra-fields): what a handler's extra
+-- fields may not set. The envelope every event carries, and each event's
+-- own fields (src/clingy/protocol.lua declares both; a test checks they
+-- agree).
+M.ENVELOPE = {
+  "protocol", "type", "invocation_id", "sequence", "timestamp",
+  "span_id", "parent_span_id", "process_id", "request_id",
+}
+M.FIELDS = {
+  progress = { "task", "percentage", "message" },
+  milestone = { "message" },
+  log = { "level", "message", "metadata" },
+  diagnostic = { "message", "exit_code", "level", "code", "args" },
+  result = { "data", "message" },
+}
+
+---What happens when an extra field names a reserved one: the event keeps
+---its own value, and then `"ignore"` (the default), `"warn"` (one `warn`
+---log per event type and field, per process) or `"error"` (raise: tests).
+---Set it here, or with the environment variable CLINGY_FIELD_COLLISIONS.
+M.collisions = os.getenv("CLINGY_FIELD_COLLISIONS") or "ignore"
+
+local reserved_cache = {}
+
+---Whether `key` is reserved on events of `event_type`.
+---@param event_type string
+---@param key string
+---@return boolean
+function M.reserved(event_type, key)
+  local set = reserved_cache[event_type]
+  if not set then
+    set = {}
+    for _, k in ipairs(M.ENVELOPE) do
+      set[k] = true
+    end
+    for _, k in ipairs(M.FIELDS[event_type] or {}) do
+      set[k] = true
+    end
+    reserved_cache[event_type] = set
+  end
+  return set[key] == true
+end
+
 -- Invocation ids must be unique across processes and within one process (a
 -- session runs many invocations). The global RNG is never reseeded: that
 -- would change application-visible math.random sequences. Instead, a tag
