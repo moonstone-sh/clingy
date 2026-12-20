@@ -151,6 +151,22 @@ Its public provider constructors are `c.values`, `c.path`, `c.file`,
 Bash, Zsh, Fish, and PowerShell. Filesystem completion also works after an
 attached prefix such as `--config=` or a form literal such as `argument:`.
 
+## Errors a program can branch on
+
+```lua
+c.run(function(ctx)
+  local world = find(ctx.args.world)
+  if not world then
+    error(c.error("not_found", "no world '" .. ctx.args.world .. "'", { kind = "world", ref = ctx.args.world },
+      { exit_code = 5 }), 0)
+  end
+end)
+```
+
+The diagnostic carries `code` and `args` next to `message`; the exit code is
+5. Codes are stable snake_case ids, never renamed once shipped
+([docs/ERRORS.md](docs/ERRORS.md)).
+
 ## API map
 
 The public API is intentionally small enough to scan:
@@ -162,11 +178,15 @@ The public API is intentionally small enough to scan:
 - Parser policy: `c.interspersed`, `c.leading`, `c.ordered`, `c.short_clusters`, `c.passthrough`, `c.tail`, `c.forward`.
 - Invocation: `c.run`, `c.signals`, `c.signal`, `c.stage`, `c.Context`.
 - Completion: `c.completion`, `c.values`, `c.path`, `c.file`, `c.directory`, `c.dynamic`, `c.none`.
+- Errors: `c.error`, `c.is_error`, `c.errors` ([docs/ERRORS.md](docs/ERRORS.md)).
 - Runtime and presentation: `c.scope`, `c.process`, `c.lifecycle`, `c.events`, `c.presentation`, `c.composer`, `c.null_host`, `c.recording_host`, `c.failing_host`, `c.help`, `c.format_version`, `c.util`.
 
 An app exposes `graph`, `help`, `parse`, `run`, `handle_signal`, `complete`, and
 `completion_script`. Handler contexts expose `get`, `scope`, `spawn`, `span`,
-`progress`, `milestone`, `log`, `result`, `fail`, `confirm`, and `prompt`.
+`progress`, `milestone`, `log`, `result`, `fail`, `confirm`, and `prompt`. The
+emitters also take one table (`ctx:fail{ message =, code =, args = }`) whose
+other keys are extra fields, passed through to `--json` and the session as
+they are ([docs/ERRORS.md](docs/ERRORS.md)).
 `c.completion` exposes `complete`, `render`, and `completion_script`, together
 with its response, context, provider, discovery, partial-parser, and backend
 modules.
@@ -243,6 +263,7 @@ and the [built format](docs/BUILT_FORMAT.md).
 - [Parsing semantics](docs/PARSING_SEMANTICS.md)
 - [Runtime lifecycle](docs/RUNTIME_LIFECYCLE.md)
 - [Output and events](docs/OUTPUT_AND_EVENTS.md)
+- [Errors and extra fields](docs/ERRORS.md): `clingy.error`, codes, the emitters' table form, reserved fields
 - [Session protocol](docs/SESSION_PROTOCOL.md): serve an app to a long-lived client over line-delimited JSON
 - [Engine, session, transport](docs/SESSION_LAYERS.md): the layers, the Unix socket transport, the HTTP/SSE binding
 - [Protocol reference](docs/PROTOCOL_REFERENCE.md) (generated) and [JSON Schema](schemas/); typed clients in

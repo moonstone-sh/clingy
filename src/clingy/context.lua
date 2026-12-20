@@ -1,4 +1,6 @@
 local scope_mod = require("clingy.scope")
+local events_mod = require("clingy.events")
+local errors_mod = require("clingy.errors")
 local process_mod = require("clingy.process")
 
 local M = {}
@@ -155,61 +157,160 @@ function Context:span(name, fn)
   return span_id
 end
 
----Emits a progress event.
+-- Extra fields (docs/ERRORS.md#extra-fields). Every emitter takes its
+-- positional form, or one table: its own fields by name, and any other
+-- string key as an extra field, merged into the event as it is. Clingy never
+-- drops or renames an extra field; one that names a reserved field (the
+-- envelope, or the event's own) loses to the event's value, and
+-- events.collisions says whether that is ignored, warned about or raised.
+
+local warned = {}
+
+local function collide(self, event_type, key)
+  local policy = events_mod.collisions
+  local text = ("clingy: the extra field '%s' of a %s event names a reserved field; the event's value is kept"):format(
+    key,
+    event_type
+  )
+  if policy == "error" then
+    error(text, 4)
+  elseif policy == "warn" and not warned[event_type .. "\0" .. key] then
+    warned[event_type .. "\0" .. key] = true
+    if self.bus then
+      self.bus:emit("log", { level = "warn", message = text })
+    end
+  end
+end
+
+---Merges `extras` into `fields`: string keys only, reserved ones refused.
+local function merge(self, event_type, fields, extras)
+  if type(extras) ~= "table" then
+    return fields
+  end
+  for k, v in pairs(extras) do
+    if type(k) == "string" then
+      if events_mod.reserved(event_type, k) then
+        collide(self, event_type, k)
+      else
+        fields[k] = v
+      end
+    end
+  end
+  return fields
+end
+
+---Splits a table-form call: the event's own fields (by name, `aliases`
+---mapping other names to them), and the rest as extras.
+local function split(form, own, aliases)
+  local fields, extras = {}, {}
+  for k, v in pairs(form) do
+    local name = aliases and aliases[k] or k
+    if own[name] then
+      fields[name] = v
+    else
+      extras[k] = v
+    end
+  end
+  return fields, extras
+end
+
+local OWN = {
+  progress = { task = true, percentage = true, message = true },
+  milestone = { message = true },
+  log = { level = true, message = true, metadata = true },
+  diagnostic = { message = true, exit_code = true, level = true, code = true, args = true },
+}
+
+local function emit(self, event_type, fields, extras)
+  if self.bus then
+    self.bus:emit(event_type, merge(self, event_type, fields, extras))
+  end
+end
+
+---Emits a progress event: `ctx:progress(task, percent, message)`, or
+---`ctx:progress{ task =, percent = (or percentage =), message =, ... }`
+---where other keys are extra fields.
 function Context:progress(task, percent, msg)
-  if self.bus then
-    self.bus:emit("progress", {
-      task = task,
-      percentage = percent,
-      message = msg,
-    })
+  if type(task) == "table" then
+    local fields, extras = split(task, OWN.progress, { percent = "percentage" })
+    emit(self, "progress", fields, extras)
+  else
+    emit(self, "progress", { task = task, percentage = percent, message = msg })
   end
   self:checkpoint()
 end
 
----Emits a milestone event.
+---Emits a milestone event: `ctx:milestone(message)` or
+---`ctx:milestone{ message =, ... }`.
 function Context:milestone(msg)
-  if self.bus then
-    self.bus:emit("milestone", {
-      message = msg,
-    })
+  if type(msg) == "table" then
+    emit(self, "milestone", split(msg, OWN.milestone))
+  else
+    emit(self, "milestone", { message = msg })
   end
   self:checkpoint()
 end
 
----Emits a structured log event.
+---Emits a structured log event: `ctx:log(level, message, metadata)` or
+---`ctx:log{ level =, message =, metadata =, ... }`.
 function Context:log(level, msg, metadata)
-  if self.bus then
-    self.bus:emit("log", {
-      level = level or "info",
-      message = msg,
-      metadata = metadata,
-    })
+  local fields, extras
+  if type(level) == "table" then
+    fields, extras = split(level, OWN.log)
+  else
+    fields = { level = level, message = msg, metadata = metadata }
   end
+  fields.level = fields.level or "info"
+  emit(self, "log", fields, extras)
   self:checkpoint()
 end
 
----Emits a result event.
+---Emits a result event: `ctx:result(data, message)`. Extra fields go in a
+---table second argument, `ctx:result(data, { message =, ... })`: a table
+---first argument is the result's data, so the single-table form does not
+---apply here.
 function Context:result(data, msg)
   self._result_emitted = true
-  if self.bus then
-    self.bus:emit("result", {
-      data = data,
-      message = msg,
-    })
+  if type(msg) == "table" then
+    local fields, extras = split(msg, { message = true })
+    fields.data = data
+    emit(self, "result", fields, extras)
+  else
+    emit(self, "result", { data = data, message = msg })
   end
 end
 
----Marks execution failure.
+---Marks execution failure and emits its diagnostic.
+---
+--- * `ctx:fail(message, exit_code)`: as before.
+--- * `ctx:fail(err, exit_code?)` with a `clingy.error`: its message, `code`,
+---   `args` and extra fields; its exit code unless one is given.
+--- * `ctx:fail{ message =, code =, args =, exit_code =, level =, ... }`: a
+---   plain table (no metatable) is the table form; other keys are extra fields.
+--- * any other value: its text only (errors.message_of), no fields.
 function Context:fail(msg_or_err, exit_code)
-  self._failed = true
-  self._exit_code = exit_code or 1
-  if self.bus then
-    self.bus:emit("diagnostic", {
-      message = tostring(msg_or_err),
-      exit_code = self._exit_code,
-    })
+  local fields, extras
+  if errors_mod.is_error(msg_or_err) then
+    local e = msg_or_err
+    fields = { message = e.message, code = e.code, args = e.args, exit_code = exit_code or e.exit_code }
+    extras = e.extra
+  elseif type(msg_or_err) == "table" and getmetatable(msg_or_err) == nil then
+    fields, extras = split(msg_or_err, OWN.diagnostic)
+    if fields.code ~= nil and not errors_mod.valid_code(fields.code) then
+      error("ctx:fail: code must be snake_case, got " .. tostring(fields.code), 2)
+    end
+    fields.message = fields.message ~= nil and tostring(fields.message) or "failed"
+    fields.exit_code = exit_code or fields.exit_code
+  else
+    fields = { message = errors_mod.message_of(msg_or_err), exit_code = exit_code }
   end
+  if type(fields.args) == "table" and next(fields.args) == nil then
+    fields.args = nil -- an empty table would encode as []
+  end
+  self._failed = true
+  self._exit_code = fields.exit_code or 1
+  fields.exit_code = self._exit_code
+  emit(self, "diagnostic", fields, extras)
 end
 
 ---Prompts user for confirmation via PresentationHost (Section 40, HOST-INV-11).

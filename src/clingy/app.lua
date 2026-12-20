@@ -2,6 +2,7 @@ local parser = require("clingy.parser")
 local events = require("clingy.events")
 local composer_mod = require("clingy.composer")
 local context_mod = require("clingy.context")
+local errors_mod = require("clingy.errors")
 local lifecycle = require("clingy.lifecycle")
 local signals = require("clingy.signals")
 
@@ -207,13 +208,14 @@ function App:run(argv, opts)
   -- An invocation that ends before its lifecycle runs (its host did not start,
   -- its argv did not parse) still opens and closes like any other, so a
   -- client can rely on invocation_start first and invocation_finish last.
-  local function fail_early(message, err)
+  local function fail_early(message, err, code)
     bus:emit("invocation_start", {
       app_name = self._graph.name,
       version = self._graph.version,
     })
     bus:emit("diagnostic", {
       message = message,
+      code = code,
       exit_code = 1,
     })
     bus:emit("invocation_finish", {
@@ -254,7 +256,7 @@ function App:run(argv, opts)
       })
     end)
     if not ok_start then
-      fail_early("Fatal presentation initialization error: " .. tostring(start_err), start_err)
+      fail_early("Fatal presentation initialization error: " .. tostring(start_err), start_err, "presentation_failed")
       root_scope:unwind("error", start_err)
       return 1
     end
@@ -266,7 +268,7 @@ function App:run(argv, opts)
   if not ok_parse then
     -- A usage error is for the user: drop the parser's source position.
     local message = tostring(parsed_or_err):gsub("^[^\n]-%.lua:%d+: ", "")
-    fail_early(message, parsed_or_err)
+    fail_early(message, parsed_or_err, "invalid_args")
     root_scope:unwind("error", parsed_or_err)
     return 1
   end
@@ -341,10 +343,16 @@ function App:run(argv, opts)
     finalize = function(c, execute_err)
       local cancelled = context_mod.is_cancellation(execute_err)
       if cancelled then
-        c:fail(tostring(execute_err), context_mod.CANCEL_EXIT_CODE)
+        c:fail({ message = tostring(execute_err), code = "cancelled" }, context_mod.CANCEL_EXIT_CODE)
         c.bus:finalize_spans("interrupted")
       elseif execute_err then
-        c:fail(tostring(execute_err), 1)
+        -- A clingy.error brings its code, args and exit code; any other
+        -- value only its text (docs/ERRORS.md).
+        if errors_mod.is_error(execute_err) then
+          c:fail(execute_err)
+        else
+          c:fail(errors_mod.message_of(execute_err), 1)
+        end
       end
       local status = cancelled and "interrupted" or (c._failed and "failed" or "ok")
       local exit_code = c._failed and (c._exit_code ~= 0 and c._exit_code or 1) or 0

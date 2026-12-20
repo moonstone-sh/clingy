@@ -101,7 +101,7 @@ Clingy distinguishes 7 distinct result categories:
 | `success` | Successful execution of all lifecycle stages and handler | `0` |
 | `usage_error` | Lexical grammar violation, unknown option, misplaced option, missing argument | `1` |
 | `validation_error` | Semantic validation failure via Valua Standard Schema | `1` |
-| `application_error` | Unhandled Lua exception or `ctx:fail(msg, code)` in command handler | User code (default `1`) |
+| `application_error` | Unhandled Lua exception or `ctx:fail(msg, code)` in command handler; a `clingy.error` brings its own (docs/ERRORS.md) | User code (default `1`) |
 | `infrastructure_error` | Lifecycle DAG dependency cycle, process supervisor failure | `2` |
 | `interrupt` | Graceful termination triggered by `SIGINT` (Ctrl+C) | `130` |
 | `termination` | Immediate or forced shutdown triggered by `SIGTERM` / second `SIGINT` | `143` |

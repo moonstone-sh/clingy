@@ -3,6 +3,9 @@ package.path = "./src/?.lua;./src/?/init.lua;./?.lua;./?/init.lua;./.moonstone/e
 
 local h = require("tests.harness")
 
+-- An extra field that names a reserved one is a bug in a test: raise.
+require("clingy.events").collisions = "error"
+
 -- This runner is the executable contract for table declarations, forms, and
 -- completion behavior.
 local suites = {
@@ -31,6 +34,7 @@ local suites = {
   "tests.presentation.test_hosts_spec",
   "tests.presentation.session_spec",
   "tests.presentation.protocol_spec",
+  "tests.errors_spec",
   "tests.substrate.composer_synthetic_spec",
 }
 

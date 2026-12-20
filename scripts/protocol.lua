@@ -111,7 +111,7 @@ local requests_doc = document(
 -- ---------------------------------------------------------------------------
 
 ---@class TypeRef
----@field kind "string"|"integer"|"number"|"boolean"|"any"|"enum"|"struct"|"array"
+---@field kind "string"|"integer"|"number"|"boolean"|"any"|"enum"|"struct"|"array"|"map"
 ---@field name? string enum/struct name
 ---@field item? TypeRef
 
@@ -150,6 +150,8 @@ local function resolve_node(graph, id)
     return { kind = "enum", name = title }
   elseif kind == "array" then
     return { kind = "array", item = resolve_node(graph, node.element) }
+  elseif kind == "record" then
+    return { kind = "map" } -- a JSON object of any values, keyed by string
   elseif kind == "optional" or kind == "lazy" then
     return resolve_node(graph, node.wrapped)
   elseif kind == "pipe" then
@@ -222,6 +224,8 @@ end
 local function md_type(t)
   if t.kind == "array" then
     return "array of " .. md_type(t.item)
+  elseif t.kind == "map" then
+    return "object"
   elseif t.kind == "enum" or t.kind == "struct" then
     return "[" .. t.name .. "](#" .. t.name:lower() .. ")"
   end
@@ -380,6 +384,8 @@ local function rust_type(t)
     return "Value"
   elseif t.kind == "array" then
     return "Vec<" .. rust_type(t.item) .. ">"
+  elseif t.kind == "map" then
+    return "serde_json::Map<String, Value>"
   end
   return t.name
 end
@@ -424,14 +430,15 @@ local function rust()
   for _, name in ipairs(enum_order) do
     local e = named_enums[name]
     rust_doc(L, e.doc, "")
-    add("#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]")
+    add("#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]")
     add("pub enum " .. name .. " {")
     for _, value in ipairs(e.values) do
       add('    #[serde(rename = "' .. value .. '")]')
       add("    " .. rust_variant(value) .. ",")
     end
-    add("    /// A value this version does not know.")
+    add("    /// A value this version does not know (and the default, so payloads can derive Default).")
     add("    #[serde(other)]")
+    add("    #[default]")
     add("    Unknown,")
     add("}")
     add("")
@@ -439,7 +446,7 @@ local function rust()
   for _, name in ipairs(struct_order) do
     local s = named_structs[name]
     rust_doc(L, s.doc, "")
-    add("#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]")
+    add("#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]")
     add("pub struct " .. name .. " {")
     rust_fields(L, s.fields, "    ")
     add("}")
@@ -450,13 +457,22 @@ local function rust()
     -- Payload structs.
     for _, msg in ipairs(msgs) do
       rust_doc(L, msg.doc, "")
-      add("#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]")
+      -- Default: build one with `..Default::default()`, so a field added
+      -- later (and `extra`) doesn't break struct literals.
+      add("#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]")
       local fields = payload_fields(msg)
-      if #fields == 0 then
+      if #fields == 0 and not envelope then
         add("pub struct " .. msg.title .. " {}")
       else
         add("pub struct " .. msg.title .. " {")
         rust_fields(L, fields, "    ")
+        if envelope then
+          -- Messages are open (additionalProperties): what a command or a
+          -- newer Clingy adds is kept, never dropped.
+          add("    /// Fields this version does not declare, as received: never dropped or renamed (docs/ERRORS.md#extra-fields).")
+          add("    #[serde(flatten)]")
+          add("    pub extra: serde_json::Map<String, Value>,")
+        end
         add("}")
       end
       add("")
@@ -543,6 +559,8 @@ local function py_type(t)
     return "Any"
   elseif t.kind == "array" then
     return "List[" .. py_type(t.item) .. "]"
+  elseif t.kind == "map" then
+    return "Dict[str, Any]"
   end
   return t.name
 end

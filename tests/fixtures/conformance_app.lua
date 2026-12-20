@@ -67,6 +67,11 @@ function M.app()
           error("kaboom", 0)
         end),
       }, { description = "Raise an error" }),
+      coded = c.node({
+        c.run(function()
+          error(c.error("not_found", "no world 'x'", { kind = "world", ref = "x" }, { exit_code = 5 }), 0)
+        end),
+      }, { description = "Raise a structured error (clingy.error)" }),
       ask = c.node({
         c.run(function(ctx)
           local sure = ctx:confirm("Sure?", { default = false })

@@ -286,6 +286,10 @@ class Diagnostic:
     """The exit code the failure sets."""
     level: Optional[LogLevel] = None
     """Severity, when it is not a failure (e.g. `error` for a host that did not resume)."""
+    code: Optional[str] = None
+    """What failed, as a stable snake_case id a program can branch on (`clingy.error`, docs/ERRORS.md). The application's own codes, or Clingy's: `invalid_args`, `cancelled`, `presentation_failed`."""
+    args: Optional[Dict[str, Any]] = None
+    """What the code is about (ids, numbers, strings), as the code documents. Absent when it has none (Clingy leaves out an empty table)."""
     raw: Dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
     """The message as received, unknown fields included."""
     _NESTED: ClassVar[Dict[str, str]] = {}
@@ -681,6 +685,16 @@ SCHEMAS: Dict[str, Any] = json.loads(r'''
         "additionalProperties": true,
         "description": "Why an invocation failed or was refused: argv that does not parse, `ctx:fail`, an error raised by the handler, cancellation, a presentation host that could not start. This is the event that carries refusal messages: a client that shows errors must read it.",
         "properties": {
+          "args": {
+            "additionalProperties": {},
+            "description": "What the code is about (ids, numbers, strings), as the code documents. Absent when it has none (Clingy leaves out an empty table).",
+            "type": "object"
+          },
+          "code": {
+            "description": "What failed, as a stable snake_case id a program can branch on (`clingy.error`, docs/ERRORS.md). The application's own codes, or Clingy's: `invalid_args`, `cancelled`, `presentation_failed`.",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "type": "string"
+          },
           "exit_code": {"description":"The exit code the failure sets.","type":"integer"},
           "invocation_id": {
             "description": "Unique id of the invocation (unique across processes, and within one session).",
