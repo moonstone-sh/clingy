@@ -133,3 +133,40 @@ describe("Composer Presentation Host Modes & Options (HOST-INV-02, 13, 14, 15, 1
   end)
 
 end)
+
+describe("Extra fields pass through (permissive --json)", function()
+  it("merges a command's extra fields into its events, and a table error's fields into its diagnostic", function()
+    local comp = c.composer({ mode = "json", capture = true })
+    local app = c.create({
+      name = "extras",
+      presentation = comp,
+      root = c.node({
+        c.run(function(ctx)
+          ctx:progress("t", 10, "step", { code = "downloading", args = { file = "a.jar" } })
+          ctx:result({ ok = true }, nil, { plan = { 1, 2 } })
+          ctx:fail("no world 'x'", 5, { code = "not_found", args = { kind = "world", ref = "x" }, type = "ignored" })
+        end),
+      }),
+    })
+    assert.equal(app:run({}), 5)
+    local joined = table.concat(comp.captured_lines, "\n")
+    assert.truthy(joined:find('"code":"downloading"', 1, true), "progress extra")
+    assert.truthy(joined:find('"plan":[1,2]', 1, true), "result extra")
+    assert.truthy(joined:find('"args":{"kind":"world","ref":"x"}', 1, true), "diagnostic extra")
+    assert.truthy(joined:find('"type":"diagnostic"', 1, true), "the envelope wins a clash")
+
+    local comp2 = c.composer({ mode = "json", capture = true })
+    local raised = c.create({
+      name = "raised",
+      presentation = comp2,
+      root = c.node({
+        c.run(function()
+          error(setmetatable({ code = "busy", exit_code = 6, args = { n = 2 } }, { __tostring = function() return "busy now" end }), 0)
+        end),
+      }),
+    })
+    assert.equal(raised:run({}), 6)
+    local text = table.concat(comp2.captured_lines, "\n")
+    assert.truthy(text:find('"code":"busy"', 1, true) and text:find('"message":"busy now"', 1, true), text)
+  end)
+end)

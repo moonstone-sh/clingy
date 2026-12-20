@@ -452,11 +452,18 @@ local function rust()
       rust_doc(L, msg.doc, "")
       add("#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]")
       local fields = payload_fields(msg)
-      if #fields == 0 then
+      if #fields == 0 and not envelope then
         add("pub struct " .. msg.title .. " {}")
       else
         add("pub struct " .. msg.title .. " {")
         rust_fields(L, fields, "    ")
+        if envelope then
+          -- Messages are open (additionalProperties): what a command or a
+          -- newer Clingy adds is kept, never dropped.
+          add("    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).")
+          add("    #[serde(flatten)]")
+          add("    pub extra: serde_json::Map<String, Value>,")
+        end
         add("}")
       end
       add("")

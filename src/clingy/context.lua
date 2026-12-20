@@ -156,59 +156,97 @@ function Context:span(name, fn)
 end
 
 ---Emits a progress event.
-function Context:progress(task, percent, msg)
+-- Extra fields a command attaches to an event (`code`, `args`, anything):
+-- merged into it as they are. Clingy never drops or renames them; the
+-- event's own fields and the envelope win a clash.
+local function with_extra(fields, extra)
+  if type(extra) == "table" then
+    for k, v in pairs(extra) do
+      if type(k) == "string" and fields[k] == nil then
+        fields[k] = v
+      end
+    end
+  end
+  return fields
+end
+
+---Extra fields carried by a raised error: a table error's string-keyed
+---fields other than `message` (its text comes from tostring).
+local function error_extra(err)
+  if type(err) ~= "table" then
+    return nil
+  end
+  local extra = {}
+  for k, v in pairs(err) do
+    local t = type(v)
+    if type(k) == "string" and k ~= "message" and k ~= "exit_code" and t ~= "function" and t ~= "userdata" and t ~= "thread" then
+      extra[k] = v
+    end
+  end
+  return next(extra) and extra or nil
+end
+
+---`extra`: fields to merge into the event as they are (see with_extra).
+function Context:progress(task, percent, msg, extra)
   if self.bus then
-    self.bus:emit("progress", {
+    self.bus:emit("progress", with_extra({
       task = task,
       percentage = percent,
       message = msg,
-    })
+    }, extra))
   end
   self:checkpoint()
 end
 
 ---Emits a milestone event.
-function Context:milestone(msg)
+function Context:milestone(msg, extra)
   if self.bus then
-    self.bus:emit("milestone", {
+    self.bus:emit("milestone", with_extra({
       message = msg,
-    })
+    }, extra))
   end
   self:checkpoint()
 end
 
 ---Emits a structured log event.
-function Context:log(level, msg, metadata)
+function Context:log(level, msg, metadata, extra)
   if self.bus then
-    self.bus:emit("log", {
+    self.bus:emit("log", with_extra({
       level = level or "info",
       message = msg,
       metadata = metadata,
-    })
+    }, extra))
   end
   self:checkpoint()
 end
 
 ---Emits a result event.
-function Context:result(data, msg)
+function Context:result(data, msg, extra)
   self._result_emitted = true
   if self.bus then
-    self.bus:emit("result", {
+    self.bus:emit("result", with_extra({
       data = data,
       message = msg,
-    })
+    }, extra))
   end
 end
 
----Marks execution failure.
-function Context:fail(msg_or_err, exit_code)
+---Marks execution failure. `extra`: fields merged into the diagnostic as
+---they are (a command's `code`, `args`, ...). A table error brings its own
+---fields too (all but `message`), and a numeric `exit_code` of its own
+---when the caller gives none.
+function Context:fail(msg_or_err, exit_code, extra)
+  local own = error_extra(msg_or_err)
+  if exit_code == nil and type(msg_or_err) == "table" and type(msg_or_err.exit_code) == "number" then
+    exit_code = msg_or_err.exit_code
+  end
   self._failed = true
   self._exit_code = exit_code or 1
   if self.bus then
-    self.bus:emit("diagnostic", {
+    self.bus:emit("diagnostic", with_extra(with_extra({
       message = tostring(msg_or_err),
       exit_code = self._exit_code,
-    })
+    }, extra), own))
   end
 end
 

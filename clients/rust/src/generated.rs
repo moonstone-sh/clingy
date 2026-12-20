@@ -129,6 +129,9 @@ pub struct InvocationStart {
     /// The words from the root to that command (`["instance", "remove"]`; empty for the root). Absent when argv did not parse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command_path: Option<Vec<String>>,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// The invocation ended. Last event of every invocation.
@@ -138,6 +141,9 @@ pub struct InvocationFinish {
     pub exit_code: i64,
     /// How it ended.
     pub status: Status,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// A span (`ctx:span(name, fn)`) opened. `span_id` names it; `parent_span_id` is the enclosing span.
@@ -145,6 +151,9 @@ pub struct InvocationFinish {
 pub struct SpanStart {
     /// Span name.
     pub name: String,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// A span closed. Spans still open when an invocation unwinds end as `interrupted`.
@@ -156,6 +165,9 @@ pub struct SpanEnd {
     pub status: SpanStatus,
     /// Wall time between span_start and span_end. Millisecond resolution on LuaJIT; whole seconds (a multiple of 1000) on plain Lua.
     pub duration_ms: i64,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// Progress of a long task (`ctx:progress(task, percentage, message)`).
@@ -170,6 +182,9 @@ pub struct Progress {
     /// What is happening.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// A notable step was reached (`ctx:milestone(message)`).
@@ -178,6 +193,9 @@ pub struct Milestone {
     /// What was reached.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// A log line (`ctx:log(level, message, metadata)`).
@@ -190,6 +208,9 @@ pub struct Log {
     /// Structured data the handler attached.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<Value>,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// Why an invocation failed or was refused: argv that does not parse, `ctx:fail`, an error raised by the handler, cancellation, a presentation host that could not start. This is the event that carries refusal messages: a client that shows errors must read it.
@@ -203,6 +224,9 @@ pub struct Diagnostic {
     /// Severity, when it is not a failure (e.g. `error` for a host that did not resume).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level: Option<LogLevel>,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// The command's output value: `ctx:result(data, message)`, or the value its handler returned (also when the command failed, unless it already emitted a result).
@@ -214,6 +238,9 @@ pub struct CommandResult {
     /// Human-readable summary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// A managed process (`ctx:spawn`) started. `process_id` identifies it.
@@ -223,6 +250,9 @@ pub struct ProcessStart {
     pub argv: Vec<String>,
     /// `capture`, `inherit`, `interactive` or `protocol`.
     pub mode: String,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// Captured output of a managed process.
@@ -232,6 +262,9 @@ pub struct ProcessOutput {
     pub stream: Stream,
     /// The text, as captured.
     pub data: String,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// A managed process was reaped.
@@ -239,6 +272,9 @@ pub struct ProcessOutput {
 pub struct ProcessExit {
     /// Its exit code.
     pub exit_code: i64,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// A control message was sent to a managed process.
@@ -246,6 +282,9 @@ pub struct ProcessExit {
 pub struct ProcessIpcSend {
     /// The message.
     pub message: Value,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// An OS signal reached the invocation.
@@ -258,6 +297,9 @@ pub struct Signal {
     /// How many times this signal arrived during the invocation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub count: Option<i64>,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// The payload of a clingy.events.v1 event, by `type`.
@@ -338,6 +380,9 @@ pub struct SessionReady {
     pub transport: Option<String>,
     /// Every node of the command graph, root first, so a client can build menus and forms without parsing help.
     pub commands: Vec<Command>,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// A handler called `ctx:confirm` or `ctx:prompt`; the invocation waits for a `prompt_response` with this `prompt_id`.
@@ -355,6 +400,9 @@ pub struct Prompt {
     /// What a `null` or missing answer means.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// Exactly once per `invoke`: after the invocation's `invocation_finish`, or alone when it never ran (invalid request: exit 1; cancelled while queued or still queued at shutdown: exit 130).
@@ -366,6 +414,9 @@ pub struct RequestFinish {
     pub exit_code: i64,
     /// How it ended.
     pub status: Status,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// A request could not be decoded or applied: invalid JSON, schema issues, unknown type, a `cancel` or `prompt_response` that matches nothing. Not to be confused with the events.v1 `diagnostic`, which explains why an invocation failed.
@@ -376,11 +427,18 @@ pub struct SessionDiagnostic {
     /// The request it concerns, when it could be read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_id: Option<String>,
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// Last message: the session ended (shutdown, or the client closed its side).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SessionClosed {}
+pub struct SessionClosed {
+    /// Fields this version does not declare, as received (a command's own `code`, `args`, ...).
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, Value>,
+}
 
 /// The payload of a clingy.session.v1 message, by `type`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

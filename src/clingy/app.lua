@@ -344,7 +344,8 @@ function App:run(argv, opts)
         c:fail(tostring(execute_err), context_mod.CANCEL_EXIT_CODE)
         c.bus:finalize_spans("interrupted")
       elseif execute_err then
-        c:fail(tostring(execute_err), 1)
+        -- A table error's fields (a code, args) reach the diagnostic as they are.
+        c:fail(execute_err, type(execute_err) == "table" and type(execute_err.exit_code) == "number" and execute_err.exit_code or 1)
       end
       local status = cancelled and "interrupted" or (c._failed and "failed" or "ok")
       local exit_code = c._failed and (c._exit_code ~= 0 and c._exit_code or 1) or 0
