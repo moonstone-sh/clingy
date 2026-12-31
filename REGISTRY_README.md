@@ -8,7 +8,7 @@ machine-readable presentation behind one Moonstone dependency.
 
 ```sh
 moon add moonstone/clingy
-moon exec clingy -- init --yes
+moon exec -- clingy init --yes
 ```
 
 `clingy init` enrolls the Clingy analyzer through

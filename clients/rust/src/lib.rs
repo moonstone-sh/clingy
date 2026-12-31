@@ -2,7 +2,7 @@
 //!
 //! * [`generated`] has a serde type for every `clingy.events.v1` event, every
 //!   `clingy.session.v1` message and request. It is generated from the Valua
-//!   declarations in `src/clingy/protocol.lua` (`moon run protocol`), the same
+//!   declarations in `src/clingy/protocol.lua` (`moon run scripts/protocol.lua`), the same
 //!   source as the JSON Schema files in `schemas/`.
 //! * [`Message`] decodes any line a Clingy process writes.
 //! * [`Session`] drives a session: a child process over pipes

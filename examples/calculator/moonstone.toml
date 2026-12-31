@@ -11,9 +11,6 @@ name = "lua"
 version = "5.4"
 abi = "5.4"
 
-[scripts]
-run = "lua ./src/main.lua"
-
 [[registries]]
 name = "test"
 resolver = "moonstone"

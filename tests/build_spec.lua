@@ -153,7 +153,7 @@ describe("clingy.build and clingy.runtime", function()
       f:write(text)
       f:close()
     end
-    local interpreter = (arg and arg[-1]) or "lua"
+    local interpreter = (arg and (arg[-1] == "--" and arg[-2] or arg[-1])) or "lua"
     local script = ([[
       package.path = %q .. "/?.lua;" .. %q
       local runtime = require("clingy.runtime")

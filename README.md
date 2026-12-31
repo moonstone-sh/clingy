@@ -197,7 +197,7 @@ Install the package and enroll Clingy's analyzer with:
 
 ```sh
 moon add moonstone/clingy
-moon exec clingy -- init --yes
+moon exec -- clingy init --yes
 ```
 
 Clingy delegates plugin registration to `moonstone/luals-composer`, which
@@ -273,3 +273,11 @@ and the [built format](docs/BUILT_FORMAT.md).
 ## License
 
 MIT.
+
+## Working from source with Moonstone Next
+
+```sh
+moon sync
+moon run tests/runner.lua
+moon exec -- ballad play partiture.lua
+```

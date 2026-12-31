@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: moonstone-sh/moonstone
-          ref: main
+          ref: ${{ vars.MOONSTONE_REF || '4c3e990b5488f2edc851454da6c8795d9f847db0' }}
           path: .ci/moonstone
       - uses: mlugg/setup-zig@v2
         with:
@@ -31,4 +31,4 @@ jobs:
       - name: Synchronize project dependencies
         run: moon sync
       - name: Run the runtime suite
-        run: moon run test
+        run: moon run tests/runner.lua
