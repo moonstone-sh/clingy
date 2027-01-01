@@ -131,11 +131,11 @@ Run the maintained contract suite and performance sanity benchmark from the
 repository root:
 
 ```sh
-moon run test
-moon exec lua benchmarks/bench.lua
+moon run tests/runner.lua
+moon exec -- lua benchmarks/bench.lua
 ```
 
-The release workflow also runs `moon run test-packaged-completion`, which
+The release workflow also runs `moon exec -- bash tests/packaged-completion.sh`, which
 installs a Ballad-built CLI and its declared Lua runtime into a fresh Moonstone
 project before exercising chained values and filesystem filters through the
 generated Bash, Zsh, Fish, and PowerShell bridges.

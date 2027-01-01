@@ -738,7 +738,7 @@ end
 
 if CHECK then
   if #stale > 0 then
-    io.stderr:write("protocol files are stale (run `moon run protocol`):\n  " .. table.concat(stale, "\n  ") .. "\n")
+    io.stderr:write("protocol files are stale (run `moon run scripts/protocol.lua`):\n  " .. table.concat(stale, "\n  ") .. "\n")
     os.exit(1)
   end
   print("protocol files are current (" .. #files .. ")")

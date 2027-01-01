@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: moonstone-sh/moonstone
-          ref: 6240fc47de7ae5931194e6e60c5903d2e1b40ed5 # Moonstone 0.11.7
+          ref: ${{ vars.MOONSTONE_REF || '951e34b71c83eb3aa993a0e8e0a9dc25a3a8edec' }}
           path: .ci/moonstone
       - uses: actions/checkout@v4
         with:
@@ -49,13 +49,13 @@ jobs:
       - name: Synchronize project
         run: moon sync
       - name: Test library contract
-        run: moon run test
+        run: moon run tests/runner.lua
       - name: Test session mode over a pipe
-        run: moon run test-session-pipe
+        run: moon exec -- python3 tests/session_pipe.py
       - name: Test packaged shell completion
-        run: CLINGY_REQUIRE_ALL_SHELLS=1 moon run test-packaged-completion
+        run: CLINGY_REQUIRE_ALL_SHELLS=1 moon exec -- bash tests/packaged-completion.sh
       - name: Test live-source zsh completion
-        run: moon run test-live-source-completion
+        run: moon exec -- bash tests/live_source_zsh_completion.sh
       - name: Export tagged project
         run: moon exec -- ballad play partiture.lua
       - name: Verify portable executable artifact

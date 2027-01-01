@@ -5,7 +5,7 @@
 ---Everything else is derived from them: the JSON Schema files in schemas/,
 ---docs/PROTOCOL_REFERENCE.md and the generated types of the Rust and Python
 ---clients (scripts/protocol.lua writes them; `--check` fails when one is
----stale). Change a message here, then run `moon run protocol`.
+---stale). Change a message here, then run `moon run scripts/protocol.lua`.
 ---
 ---Compatibility rules (see docs/PROTOCOL_REFERENCE.md):
 --- * Readers ignore fields they do not know, and message types they do not

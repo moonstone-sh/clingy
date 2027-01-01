@@ -62,4 +62,4 @@ prepares a command and `wait()` executes it. Its state-only `terminate()` and
 long-running session ownership. This addition does not silently change that
 existing API's execution timing or interactive presentation behavior.
 
-Run `moon run test-process-supervision` for real process, signal and PTY tests.
+Run `moon exec -- python3 tests/process_supervision.py` for real process, signal and PTY tests.

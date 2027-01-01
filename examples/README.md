@@ -14,7 +14,7 @@ a structured greeting result.
 
 ```bash
 cd examples/hello
-moon exec lua src/main.lua Ada --shout
+moon exec -- lua src/main.lua Ada --shout
 # HELLO, ADA!
 ```
 
@@ -24,7 +24,7 @@ space, and hyphen separators; `--json` selects NDJSON output.
 
 ```bash
 cd examples/calculator
-moon exec lua src/main.lua --json -Dbase=8 add 7 1
+moon exec -- lua src/main.lua --json -Dbase=8 add 7 1
 # {"operation":"add","left":7,"right":1,"base":8,"result":"10","result_decimal":8}
 ```
 
@@ -39,7 +39,7 @@ without arguments uses a useful demo.
 
 ```bash
 cd examples/advanced-grammar
-moon exec lua src/main.lua
+moon exec -- lua src/main.lua
 # [INFO] Parsed environment=dev database=true profile=demo
 # [INFO] Forwarded tokens: -- tool --verbose
 # Advanced grammar: dev (database=true, profile=demo)
@@ -51,7 +51,7 @@ run the script directly inside the project environment when checking the
 forwarding delimiter:
 
 ```bash
-moon exec sh -c 'lua src/main.lua dev:database=false -Dmode=debug --profile:ci "$(printf "%s%s" "-" "-")" tool --verbose'
+moon exec -- sh -c 'lua src/main.lua dev:database=false -Dmode=debug --profile:ci "$(printf "%s%s" "-" "-")" tool --verbose'
 # [INFO] Parsed environment=dev database=false profile=ci
 # [INFO] Forwarded tokens: -- tool --verbose
 # Advanced grammar: dev (database=false, profile=ci)
@@ -68,9 +68,9 @@ Demonstrates table declarations and nested command routing:
 
 ```bash
 cd examples/meteorite
-moon exec lua src/main.lua init development instant -vn
-moon exec lua src/main.lua build -D "ENV=prod" -D "PORT=8080"
-moon exec lua src/main.lua legacy --prepare src.dat --commit dst.dat
+moon exec -- lua src/main.lua init development instant -vn
+moon exec -- lua src/main.lua build -D "ENV=prod" -D "PORT=8080"
+moon exec -- lua src/main.lua legacy --prepare src.dat --commit dst.dat
 ```
 
 ---
@@ -84,8 +84,8 @@ Demonstrates modular leaf composition and per-command directory decomposition:
 
 ```bash
 cd examples/modular-leaf
-moon exec lua src/main.lua init my-project -f
-moon exec lua src/main.lua build native -r -D OPT=3 -D ARCH=arm64
+moon exec -- lua src/main.lua init my-project -f
+moon exec -- lua src/main.lua build native -r -D OPT=3 -D ARCH=arm64
 ```
 
 ---
@@ -99,10 +99,10 @@ Demonstrates parser behavior across different grammar policies:
 
 ```bash
 cd examples/grammar-modes
-moon exec lua src/main.lua inter src.txt dst.txt -f
-moon exec lua src/main.lua leading -f src.txt dst.txt
-moon exec lua src/main.lua ordered --prepare in.bin --commit out.bin
-moon exec lua src/main.lua exec -- -Doptimize=ReleaseFast --flag "arg with space"
+moon exec -- lua src/main.lua inter src.txt dst.txt -f
+moon exec -- lua src/main.lua leading -f src.txt dst.txt
+moon exec -- lua src/main.lua ordered --prepare in.bin --commit out.bin
+moon exec -- lua src/main.lua exec -- -Doptimize=ReleaseFast --flag "arg with space"
 ```
 
 ---
@@ -115,7 +115,7 @@ Demonstrates managed child processes, resource scopes, and deterministic LIFO cl
 
 ```bash
 cd examples/subprocess-lifecycle
-moon exec lua src/main.lua worker -t 4 -v
+moon exec -- lua src/main.lua worker -t 4 -v
 ```
 
 ---
@@ -129,7 +129,7 @@ Demonstrates structured semantic event emission and NDJSON formatting:
 
 ```bash
 cd examples/json-stream-events
-moon exec lua src/main.lua --json compile desktop -o dist
+moon exec -- lua src/main.lua --json compile desktop -o dist
 ```
 
 ### 9. [`build-time/`](build-time/) — Built CLI
@@ -162,14 +162,14 @@ Each example includes a built-in `completion` command generating thin, lightning
 
 ```bash
 # 1. Meteorite
-moon exec lua src/main.lua completion zsh > ~/.zsh/completion/_meteorite
-moon exec lua src/main.lua completion bash > ~/.local/share/bash-completion/completions/meteorite
-moon exec lua src/main.lua completion fish > ~/.config/fish/completions/meteorite.fish
-moon exec lua src/main.lua completion powershell > "$HOME/.meteorite.ps1"
+moon exec -- lua src/main.lua completion zsh > ~/.zsh/completion/_meteorite
+moon exec -- lua src/main.lua completion bash > ~/.local/share/bash-completion/completions/meteorite
+moon exec -- lua src/main.lua completion fish > ~/.config/fish/completions/meteorite.fish
+moon exec -- lua src/main.lua completion powershell > "$HOME/.meteorite.ps1"
 
 # 2. Dynamic evaluation directly in your active shell:
-eval "$(moon exec lua examples/meteorite/src/main.lua completion zsh)"
-eval "$(moon exec lua examples/modular-leaf/src/main.lua completion bash)"
+eval "$(moon exec -- lua examples/meteorite/src/main.lua completion zsh)"
+eval "$(moon exec -- lua examples/modular-leaf/src/main.lua completion bash)"
 ```
 
 ### Testing Completions from the CLI
@@ -178,13 +178,13 @@ You can query the hidden machine completion endpoint directly from your terminal
 
 ```bash
 # Propose subcommands at root:
-moon exec lua src/main.lua --__clingy-complete zsh meteorite "" --cword 2
+moon exec -- lua src/main.lua --__clingy-complete zsh meteorite "" --cword 2
 
 # Propose schema-derived picklist choices for 'init':
-moon exec lua src/main.lua --__clingy-complete zsh meteorite init "" --cword 3
+moon exec -- lua src/main.lua --__clingy-complete zsh meteorite init "" --cword 3
 
 # Propose dynamic context-aware job names based on '--tasks 3':
-moon exec lua examples/subprocess-lifecycle/src/main.lua --__clingy-complete zsh runner worker --tasks 3 "" --cword 5
+moon exec -- lua examples/subprocess-lifecycle/src/main.lua --__clingy-complete zsh runner worker --tasks 3 "" --cword 5
 ```
 
 ---
